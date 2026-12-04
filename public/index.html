@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사내 오목</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --panel: #ffffff; --ink: #2b2620; --sub: #7a7166; --line: #e4ddd0;
+    --accent: #b5562b; --accent-soft: #f6e6dc; --ok: #2f7d4f; --ok-soft: #e1f1e7;
+    --warn: #a36a00; --warn-soft: #fbf0d6; --bad: #b3261e; --bad-soft: #f9e0de;
+    --wood: #dcb46c; --wood-dark: #6b4a1e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; background: var(--bg); color: var(--ink); font-size: 14px; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 8px 14px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.07); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--sub); }
+  input[type=text], select { font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; width: 100%; background: #fff; color: var(--ink); }
+  input[type=text]:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .hidden { display: none !important; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  header h1 .logo { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #666, #111); box-shadow: 10px 0 0 -2px #fff, 10px 0 0 -1px #aaa; margin-right: 10px; }
+  header .spacer { flex: 1; }
+  header .me { color: var(--sub); }
+  header .me b { color: var(--ink); }
+  .conn { font-size: 12px; padding: 3px 8px; border-radius: 99px; background: var(--ok-soft); color: var(--ok); }
+  .conn.off { background: var(--bad-soft); color: var(--bad); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 20px; }
+
+  /* 대기실 */
+  .lobby { display: grid; grid-template-columns: 1fr 280px; gap: 20px; }
+  .share { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .share code { background: #fff; padding: 4px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-head h2 { font-size: 16px; margin: 0; }
+  .room-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .room-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 10px; transition: border-color .15s, transform .15s; }
+  .room-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .rc-top { display: flex; align-items: center; gap: 8px; }
+  .rc-title { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rc-meta { color: var(--sub); font-size: 13px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+  .badge.wait { background: var(--ok-soft); color: var(--ok); }
+  .badge.play { background: var(--warn-soft); color: var(--warn); }
+  .badge.end { background: #eee; color: #666; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: #f1ede5; color: #5c5348; }
+  .chip.official { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .empty { color: var(--sub); padding: 40px 0; text-align: center; background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; grid-column: 1 / -1; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .user-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .user-list li { display: flex; flex-direction: column; gap: 1px; }
+  .user-list .ip { color: var(--sub); font-size: 12px; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: middle; }
+  .dot.off { background: #bbb; }
+
+  /* 대국 화면 */
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+  .board-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  #board { display: block; border-radius: 6px; touch-action: manipulation; max-width: 100%; }
+  .status { font-size: 16px; font-weight: 700; text-align: center; min-height: 24px; }
+  .status.mine { color: var(--accent); }
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  .side h2 { margin: 0 0 6px; font-size: 17px; word-break: break-all; }
+  .player { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; border: 2px solid transparent; background: #faf8f4; }
+  .player.turn { border-color: var(--accent); background: var(--accent-soft); }
+  .stone { width: 24px; height: 24px; border-radius: 50%; flex: none; }
+  .stone.b { background: radial-gradient(circle at 35% 30%, #777, #111 70%); }
+  .stone.w { background: radial-gradient(circle at 35% 30%, #fff, #d8d8d8 75%); border: 1px solid #aaa; }
+  .stone.none { background: transparent; border: 2px dashed #ccc; }
+  .player .info { flex: 1; min-width: 0; }
+  .player .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player .ip { font-size: 12px; color: var(--sub); }
+  .player .timer { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 16px; }
+  .player .timer.low { color: var(--bad); }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #ece6da; color: #6a5f50; margin-left: 4px; font-weight: 500; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btns button { flex: 1; }
+  .chat { display: flex; flex-direction: column; height: 260px; }
+  .chat-log { flex: 1; overflow-y: auto; font-size: 13px; display: flex; flex-direction: column; gap: 4px; padding-right: 4px; }
+  .chat-log .sys { color: var(--sub); font-size: 12px; }
+  .chat-log .nm { font-weight: 700; margin-right: 4px; }
+  .chat-input { display: flex; gap: 6px; margin-top: 8px; }
+  .chat-input button { flex: none; }
+  .muted { color: var(--sub); font-size: 12px; }
+
+  /* 모달 */
+  .modal-bg { position: fixed; inset: 0; background: rgba(30, 25, 20, .45); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+  .modal { background: var(--panel); border-radius: 14px; width: 100%; max-width: 440px; padding: 22px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
+  .modal h3 { margin: 0 0 16px; font-size: 18px; }
+  .field { margin-bottom: 14px; }
+  .field > label, .field-label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .rule-opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .rule-opt:hover { background: #faf6ef; }
+  .rule-opt input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--accent); }
+  .rule-opt .d { color: var(--sub); font-size: 12px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+  .linkbtn { background: none; border: none; padding: 0; color: var(--accent); font-size: 12px; text-decoration: underline; }
+  .rule-view { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .rule-view li { display: flex; gap: 8px; align-items: center; }
+  .rule-view .mark { width: 20px; height: 20px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex: none; }
+  .rule-view .on .mark { background: var(--accent); color: #fff; }
+  .rule-view .off { color: #9a9288; }
+  .rule-view .off .mark { background: #eee; color: #aaa; }
+  .rule-view .off .lb { text-decoration: line-through; }
+  .kv { display: grid; grid-template-columns: 90px 1fr; gap: 6px 10px; margin-bottom: 14px; }
+  .kv .k { color: var(--sub); }
+  .kv .v { font-weight: 600; word-break: break-all; }
+
+  #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #2b2620; color: #fff; padding: 10px 18px; border-radius: 10px; z-index: 30; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  footer { text-align: center; color: var(--sub); font-size: 12px; padding: 20px; }
+
+  @media (max-width: 860px) {
+    .lobby, .game { grid-template-columns: 1fr; }
+    header { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="logo"></span>사내 오목</h1>
+  <span class="spacer"></span>
+  <span class="me">나: <b id="myName">-</b> <span id="myIp"></span></span>
+  <button class="ghost" id="btnRename">닉네임 변경</button>
+  <span class="conn off" id="conn">연결 중…</span>
+</header>
+
+<main>
+  <!-- 대기실 -->
+  <section id="lobby" class="lobby hidden">
+    <div>
+      <div class="share" id="shareBox"></div>
+      <div class="section-head">
+        <h2>방 목록</h2>
+        <button class="primary" id="btnCreate">+ 방 만들기</button>
+      </div>
+      <div class="room-list" id="roomList"></div>
+    </div>
+    <aside class="card">
+      <div class="section-head"><h2>접속자 <span id="userCount" class="muted"></span></h2></div>
+      <ul class="user-list" id="userList"></ul>
+    </aside>
+  </section>
+
+  <!-- 대국 -->
+  <section id="game" class="game hidden">
+    <div class="board-wrap">
+      <div class="status" id="status"></div>
+      <canvas id="board"></canvas>
+      <div class="muted" id="boardHint"></div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h2 id="gTitle"></h2>
+        <div class="chips" id="gRules"></div>
+        <div class="muted" id="gMeta" style="margin-top:8px"></div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:8px" id="gPlayers"></div>
+      <div class="btns">
+        <button id="btnJoinSeat" class="primary hidden">대국 참가</button>
+        <button id="btnRematch" class="primary hidden">재대결</button>
+        <button id="btnResign" class="hidden">기권</button>
+        <button id="btnLeave">나가기</button>
+      </div>
+      <div class="card chat">
+        <div class="chat-log" id="chatLog"></div>
+        <div class="muted" id="specList"></div>
+        <form class="chat-input" id="chatForm">
+          <input type="text" id="chatText" maxlength="200" placeholder="메시지 입력" autocomplete="off">
+          <button type="submit">보내기</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<!-- 닉네임 -->
+<div class="modal-bg hidden" id="nameModal">
+  <form class="modal" id="nameForm">
+    <h3>닉네임을 정해주세요</h3>
+    <div class="field">
+      <input type="text" id="nameInput" maxlength="12" placeholder="예: 홍길동" autocomplete="off">
+      <div class="muted" style="margin-top:6px">다른 사람에게 보이는 이름입니다. (최대 12자)</div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="ghost hidden" id="nameCancel">취소</button>
+      <button type="submit" class="primary">확인</button>
+    </div>
+  </form>
+</div>
+
+<!-- 방 만들기 -->
+<div class="modal-bg hidden" id="createModal">
+  <form class="modal" id="createForm">
+    <h3>방 만들기</h3>
+    <div class="field">
+      <label for="cTitle">방 제목</label>
+      <input type="text" id="cTitle" maxlength="30" autocomplete="off">
+    </div>
+    <div class="field">
+      <div class="section-head" style="margin-bottom:4px">
+        <span class="field-label" style="margin:0">오목 규칙</span>
+        <button type="button" class="linkbtn" id="cRulesReset">공식룰로 되돌리기</button>
+      </div>
+      <div id="cRules"></div>
+      <div class="muted" style="margin-top:4px">기본값은 렌주 공식룰입니다. 빼고 싶은 규칙은 체크를 해제하세요.</div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="cColor">돌 색</label>
+        <select id="cColor">
+          <option value="random">랜덤</option>
+          <option value="hostBlack">방장이 흑</option>
+          <option value="hostWhite">방장이 백</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="cTime">한 수 제한 시간</label>
+        <select id="cTime">
+          <option value="0">없음</option>
+          <option value="15">15초</option>
+          <option value="30">30초</option>
+          <option value="60">60초</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="ghost" data-close="createModal">취소</button>
+      <button type="submit" class="primary">만들기</button>
+    </div>
+  </form>
+</div>
+
+<!-- 방 들어가기 확인 -->
+<div class="modal-bg hidden" id="joinModal">
+  <div class="modal">
+    <h3 id="jTitle"></h3>
+    <div class="kv" id="jInfo"></div>
+    <div class="field-label">적용 규칙</div>
+    <ul class="rule-view" id="jRules"></ul>
+    <div class="modal-actions">
+      <button type="button" class="ghost" data-close="joinModal">취소</button>
+      <button type="button" id="jSpectate">관전하기</button>
+      <button type="button" class="primary" id="jJoin">대국 참가</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="/rules.js"></script>
+<script>
+'use strict';
+const R = window.OmokRules;
+const $ = (s) => document.querySelector(s);
+
+// ---------- 저장소 (막힌 환경에서도 동작하도록 try/catch) ----------
+function storage(kind) { try { return window[kind]; } catch (e) { return null; } }
+function sget(st, k) { try { return st ? st.getItem(k) : null; } catch (e) { return null; } }
+function sset(st, k, v) { try { if (st) st.setItem(k, v); } catch (e) { /* 무시 */ } }
+const SS = storage('sessionStorage'), LS = storage('localStorage');
+function randomId() {
+  const a = new Uint8Array(12);
+  crypto.getRandomValues(a);
+  return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+const cid = sget(SS, 'omok.cid') || randomId();
+sset(SS, 'omok.cid', cid);
+let myName = sget(LS, 'omok.name') || '';
+
+// ---------- DOM 도우미 (사용자 입력은 항상 textContent로) ----------
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function openModal(id) { $('#' + id).classList.remove('hidden'); }
+function closeModal(id) { $('#' + id).classList.add('hidden'); }
+document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
+document.querySelectorAll('.modal-bg').forEach((bg) => bg.addEventListener('mousedown', (e) => {
+  if (e.target === bg && bg.id !== 'nameModal') bg.classList.add('hidden');
+}));
+
+// ---------- 서버 통신 ----------
+let state = null, recvAt = 0, es = null, firstVersion = null;
+
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/events?cid=' + cid + '&name=' + encodeURIComponent(myName));
+  es.onopen = () => setConn(true);
+  es.onerror = () => setConn(false);
+  es.onmessage = (e) => {
+    state = JSON.parse(e.data);
+    recvAt = performance.now();
+    // 서버가 새 버전으로 바뀌었으면 화면도 새로 불러온다
+    if (firstVersion === null) firstVersion = state.version;
+    else if (state.version !== firstVersion) { location.reload(); return; }
+    setConn(true);
+    render();
+  };
+}
+function setConn(ok) {
+  const c = $('#conn');
+  c.textContent = ok ? '연결됨' : '연결 끊김 · 다시 연결 중…';
+  c.classList.toggle('off', !ok);
+}
+async function api(action, data) {
+  try {
+    const r = await fetch('/api/' + action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ cid }, data || {})),
+    });
+    const j = await r.json();
+    if (!j.ok) toast(j.error || '오류가 났습니다.');
+    return j;
+  } catch (e) {
+    toast('서버에 연결할 수 없습니다.');
+    return { ok: false };
+  }
+}
+
+// ---------- 표시용 문구 ----------
+const COLOR_MODE_TEXT = { random: '랜덤', hostBlack: '방장이 흑', hostWhite: '방장이 백' };
+const timeText = (s) => (s ? `한 수 ${s}초` : '시간 제한 없음');
+function ruleChips(rules) {
+  const on = R.RULE_DEFS.filter((d) => rules[d.key]);
+  const box = h('div', { class: 'chips' });
+  if (R.isOfficial(rules)) box.append(h('span', { class: 'chip official' }, '렌주 공식룰'));
+  if (!on.length) box.append(h('span', { class: 'chip' }, '자유룰 (금수 없음)'));
+  for (const d of on) box.append(h('span', { class: 'chip' }, d.label));
+  return box;
+}
+function statusBadge(st) {
+  if (st === 'waiting') return h('span', { class: 'badge wait' }, '대기 중');
+  if (st === 'playing') return h('span', { class: 'badge play' }, '대국 중');
+  return h('span', { class: 'badge end' }, '대국 종료');
+}
+
+// ---------- 화면 그리기 ----------
+function render() {
+  if (!state) return;
+  $('#myName').textContent = state.me.name;
+  $('#myIp').textContent = state.me.ip ? `(${state.me.ip})` : '';
+  $('#footer').textContent = `버전 ${state.version}`;
+  const inRoom = !!state.room;
+  $('#lobby').classList.toggle('hidden', inRoom);
+  $('#game').classList.toggle('hidden', !inRoom);
+  if (inRoom) renderGame(); else renderLobby();
+  document.title = inRoom && isMyTurn() ? '● 내 차례 - 사내 오목' : '사내 오목';
+}
+
+function renderLobby() {
+  lastRoomId = null;
+  // 공유 주소
+  const share = $('#shareBox');
+  share.replaceChildren(h('b', {}, '접속 주소'));
+  for (const u of state.shareUrls) {
+    share.append(h('code', { title: '눌러서 복사', onclick: () => copyText(u) }, u));
+  }
+  share.append(h('span', { class: 'muted' }, '같은 사내망 사람에게 공유하세요 (눌러서 복사)'));
+
+  // 방 목록
+  const list = $('#roomList');
+  list.replaceChildren();
+  if (!state.rooms.length) list.append(h('div', { class: 'empty' }, '아직 방이 없습니다. "방 만들기"로 첫 방을 열어보세요.'));
+  for (const r of state.rooms) {
+    const who = r.players.length === 2 ? `${r.players[0]} vs ${r.players[1]}` : `${r.players[0] || ''} 님이 상대를 기다리는 중`;
+    list.append(h('div', { class: 'room-card', onclick: () => openJoin(r.id) },
+      h('div', { class: 'rc-top' }, statusBadge(r.status), h('span', { class: 'rc-title' }, r.title)),
+      ruleChips(r.rules),
+      h('div', { class: 'rc-meta' }, who),
+      h('div', { class: 'rc-meta' }, `${timeText(r.timeLimit)} · 돌 색 ${COLOR_MODE_TEXT[r.colorMode]}${r.spectators ? ` · 관전 ${r.spectators}명` : ''}`)));
+  }
+
+  // 접속자
+  const ul = $('#userList');
+  ul.replaceChildren();
+  $('#userCount').textContent = `${state.users.length}명`;
+  for (const u of state.users) {
+    ul.append(h('li', {},
+      h('span', {}, h('span', { class: 'dot' + (u.online ? '' : ' off') }), u.name, u.me ? ' (나)' : ''),
+      h('span', { class: 'ip' }, u.ip + (u.room ? ` · ${u.room}` : ' · 대기실'))));
+  }
+
+  // 열려 있는 입장 확인 창 갱신
+  if (joinTarget && !$('#joinModal').classList.contains('hidden')) fillJoin();
+}
+
+function copyText(text) {
+  const done = () => toast('복사했습니다: ' + text);
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+function fallbackCopy(text, done) {
+  const ta = h('textarea', { style: 'position:fixed;opacity:0' });
+  ta.value = text;
+  document.body.append(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { toast(text); }
+  ta.remove();
+}
+
+// ---------- 방 입장 확인 ----------
+let joinTarget = null;
+function openJoin(id) {
+  joinTarget = id;
+  if (fillJoin()) openModal('joinModal');
+}
+function fillJoin() {
+  const r = state.rooms.find((x) => x.id === joinTarget);
+  if (!r) { closeModal('joinModal'); toast('이미 없어진 방입니다.'); return false; }
+  $('#jTitle').textContent = r.title;
+  const info = $('#jInfo');
+  info.replaceChildren(
+    h('span', { class: 'k' }, '방장'), h('span', { class: 'v' }, r.host),
+    h('span', { class: 'k' }, '상태'), h('span', { class: 'v' }, r.joinable ? '상대를 기다리는 중' : `대국 중 (${r.players.join(' vs ')})`),
+    h('span', { class: 'k' }, '제한 시간'), h('span', { class: 'v' }, timeText(r.timeLimit)),
+    h('span', { class: 'k' }, '돌 색'), h('span', { class: 'v' }, COLOR_MODE_TEXT[r.colorMode]));
+  const ul = $('#jRules');
+  ul.replaceChildren();
+  for (const d of R.RULE_DEFS) {
+    const on = !!r.rules[d.key];
+    ul.append(h('li', { class: on ? 'on' : 'off', title: d.desc },
+      h('span', { class: 'mark' }, on ? '✓' : '–'),
+      h('span', {}, h('span', { class: 'lb' }, d.label), h('div', { class: 'muted' }, d.desc))));
+  }
+  $('#jJoin').disabled = !r.joinable;
+  $('#jJoin').textContent = r.joinable ? '대국 참가' : '자리 없음';
+  return true;
+}
+$('#jJoin').addEventListener('click', async () => {
+  const j = await api('joinRoom', { roomId: joinTarget, as: 'player' });
+  if (j.ok) closeModal('joinModal');
+});
+$('#jSpectate').addEventListener('click', async () => {
+  const j = await api('joinRoom', { roomId: joinTarget, as: 'spectator' });
+  if (j.ok) closeModal('joinModal');
+});
+
+// ---------- 방 만들기 ----------
+const ruleInputs = {};
+(function buildRuleOptions() {
+  const box = $('#cRules');
+  for (const d of R.RULE_DEFS) {
+    const input = h('input', { type: 'checkbox' });
+    input.checked = d.default;
+    ruleInputs[d.key] = input;
+    box.append(h('label', { class: 'rule-opt' }, input, h('span', {}, h('div', {}, d.label), h('div', { class: 'd' }, d.desc))));
+  }
+})();
+function resetRules() { for (const d of R.RULE_DEFS) ruleInputs[d.key].checked = d.default; }
+$('#cRulesReset').addEventListener('click', resetRules);
+$('#btnCreate').addEventListener('click', () => {
+  $('#cTitle').value = `${state ? state.me.name : myName}님의 방`;
+  resetRules();
+  openModal('createModal');
+  setTimeout(() => $('#cTitle').select(), 0);
+});
+$('#createForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const rules = {};
+  for (const d of R.RULE_DEFS) rules[d.key] = ruleInputs[d.key].checked;
+  const j = await api('createRoom', { title: $('#cTitle').value, rules, colorMode: $('#cColor').value, timeLimit: Number($('#cTime').value) });
+  if (j.ok) closeModal('createModal');
+});
+
+// ---------- 닉네임 ----------
+function askName(first) {
+  $('#nameInput').value = myName;
+  $('#nameCancel').classList.toggle('hidden', first);
+  openModal('nameModal');
+  setTimeout(() => $('#nameInput').focus(), 0);
+}
+$('#nameCancel').addEventListener('click', () => closeModal('nameModal'));
+$('#btnRename').addEventListener('click', () => askName(false));
+$('#nameForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const n = $('#nameInput').value.trim().slice(0, 12);
+  if (!n) { toast('닉네임을 입력하세요.'); return; }
+  const first = !myName;
+  myName = n;
+  sset(LS, 'omok.name', n);
+  closeModal('nameModal');
+  if (first || !es) connect();
+  else api('setName', { name: n });
+});
+
+// ---------- 대국 화면 ----------
+const canvas = $('#board');
+const ctx = canvas.getContext('2d');
+let boardArr = R.newBoard();
+let cellPx = 36, marginPx = 30, hover = null;
+let forbidCache = { key: '', set: new Map() };
+
+function isMyTurn() {
+  const r = state && state.room;
+  return !!(r && r.status === 'playing' && r.role === 'player' && r.myColor && r.turn === r.myColor);
+}
+function forbiddenMap() {
+  const r = state.room;
+  if (!isMyTurn() || !R.isSubject(r.rules, r.myColor)) return new Map();
+  const key = r.board + r.myColor + JSON.stringify(r.rules);
+  if (forbidCache.key === key) return forbidCache.set;
+  const m = new Map();
+  const b = boardArr.slice();
+  for (let y = 0; y < R.SIZE; y++) {
+    for (let x = 0; x < R.SIZE; x++) {
+      if (b[R.idx(x, y)]) continue;
+      const why = R.forbiddenReason(b, x, y, r.myColor, r.rules);
+      if (why) m.set(R.idx(x, y), why);
+    }
+  }
+  forbidCache = { key, set: m };
+  return m;
+}
+
+function sizeCanvas() {
+  const wrap = canvas.parentElement;
+  const avail = Math.min(wrap.clientWidth - 28, window.innerHeight - 150, 640);
+  const css = Math.max(300, Math.floor(avail));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = css + 'px';
+  canvas.style.height = css + 'px';
+  canvas.width = Math.round(css * dpr);
+  canvas.height = Math.round(css * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  marginPx = css / 16 * 0.9;
+  cellPx = (css - marginPx * 2) / (R.SIZE - 1);
+  draw();
+}
+window.addEventListener('resize', () => { if (state && state.room) sizeCanvas(); });
+
+function pos(x, y) { return [marginPx + x * cellPx, marginPx + y * cellPx]; }
+
+function draw() {
+  const css = parseFloat(canvas.style.width) || 0;
+  if (!css) return;
+  const r = state && state.room;
+  // 판
+  const g = ctx.createLinearGradient(0, 0, css, css);
+  g.addColorStop(0, '#e6c27a'); g.addColorStop(1, '#d2a75a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, css, css);
+  ctx.strokeStyle = 'rgba(70, 45, 10, .75)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < R.SIZE; i++) {
+    const [ax, ay] = pos(i, 0), [bx, by] = pos(i, R.SIZE - 1);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    const [cx, cy] = pos(0, i), [dx, dy] = pos(R.SIZE - 1, i);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(dx, dy); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(70, 45, 10, .9)';
+  for (const [sx, sy] of [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]]) {
+    const [px, py] = pos(sx, sy);
+    ctx.beginPath(); ctx.arc(px, py, Math.max(2.5, cellPx * 0.1), 0, Math.PI * 2); ctx.fill();
+  }
+  if (!r) return;
+
+  // 금수 표시
+  const forb = forbiddenMap();
+  ctx.strokeStyle = 'rgba(179, 38, 30, .75)';
+  ctx.lineWidth = 2;
+  for (const i of forb.keys()) {
+    const [px, py] = pos(i % R.SIZE, Math.floor(i / R.SIZE));
+    const s = cellPx * 0.2;
+    ctx.beginPath(); ctx.moveTo(px - s, py - s); ctx.lineTo(px + s, py + s); ctx.moveTo(px + s, py - s); ctx.lineTo(px - s, py + s); ctx.stroke();
+  }
+
+  // 돌
+  for (let i = 0; i < boardArr.length; i++) {
+    if (boardArr[i]) drawStone(i % R.SIZE, Math.floor(i / R.SIZE), boardArr[i], 1);
+  }
+  // 마우스 위치 미리보기
+  if (hover && isMyTurn() && !boardArr[R.idx(hover[0], hover[1])] && !forb.has(R.idx(hover[0], hover[1]))) {
+    drawStone(hover[0], hover[1], r.myColor, 0.45);
+  }
+  // 마지막 수
+  if (r.last) {
+    const [px, py] = pos(r.last[0], r.last[1]);
+    ctx.fillStyle = '#e03b24';
+    ctx.beginPath(); ctx.arc(px, py, cellPx * 0.13, 0, Math.PI * 2); ctx.fill();
+  }
+  // 승리 줄
+  if (r.winLine) {
+    ctx.strokeStyle = '#e03b24';
+    ctx.lineWidth = 3;
+    for (const [x, y] of r.winLine) {
+      const [px, py] = pos(x, y);
+      ctx.beginPath(); ctx.arc(px, py, cellPx * 0.47, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+}
+
+function drawStone(x, y, color, alpha) {
+  const [px, py] = pos(x, y);
+  const rad = cellPx * 0.46;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (alpha === 1) { ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1.5; }
+  const g = ctx.createRadialGradient(px - rad * 0.35, py - rad * 0.35, rad * 0.1, px, py, rad);
+  if (color === R.BLACK) { g.addColorStop(0, '#6a6a6a'); g.addColorStop(1, '#0d0d0d'); }
+  else { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfcfcf'); }
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function gridFromEvent(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.round((e.clientX - rect.left - marginPx) / cellPx);
+  const y = Math.round((e.clientY - rect.top - marginPx) / cellPx);
+  return R.inBounds(x, y) ? [x, y] : null;
+}
+canvas.addEventListener('mousemove', (e) => {
+  const g = gridFromEvent(e);
+  if (String(g) !== String(hover)) { hover = g; draw(); }
+});
+canvas.addEventListener('mouseleave', () => { hover = null; draw(); });
+canvas.addEventListener('click', (e) => {
+  const g = gridFromEvent(e);
+  if (!g || !state || !state.room) return;
+  const r = state.room;
+  if (r.status !== 'playing') return;
+  if (r.role !== 'player') { toast('관전 중입니다.'); return; }
+  if (!isMyTurn()) { toast('상대 차례입니다.'); return; }
+  const i = R.idx(g[0], g[1]);
+  if (boardArr[i]) return;
+  const why = forbiddenMap().get(i);
+  if (why) { toast(`금수 자리입니다 (${R.FORBID_LABEL[why]}).`); return; }
+  api('move', { x: g[0], y: g[1] });
+});
+
+let lastRoomId = null;
+function renderGame() {
+  const r = state.room;
+  const entered = lastRoomId !== r.id;
+  lastRoomId = r.id;
+  boardArr = Array.from(r.board, Number);
+
+  $('#gTitle').textContent = r.title;
+  $('#gRules').replaceWith(Object.assign(ruleChips(r.rules), { id: 'gRules' }));
+  $('#gMeta').textContent = `${timeText(r.timeLimit)} · 돌 색 ${COLOR_MODE_TEXT[r.colorMode]} · ${r.moveCount}수`;
+
+  // 참가자
+  const box = $('#gPlayers');
+  box.replaceChildren();
+  const players = r.players.slice().sort((a, b) => (a.color || 9) - (b.color || 9));
+  for (const p of players) {
+    const started = r.status !== 'waiting' && p.color;
+    const turn = r.status === 'playing' && p.color === r.turn;
+    box.append(h('div', { class: 'player' + (turn ? ' turn' : '') },
+      h('div', { class: 'stone ' + (started ? (p.color === R.BLACK ? 'b' : 'w') : 'none') }),
+      h('div', { class: 'info' },
+        h('div', { class: 'nm' }, p.name, p.me ? h('span', { class: 'tag' }, '나') : null, p.host ? h('span', { class: 'tag' }, '방장') : null,
+          !p.online ? h('span', { class: 'tag' }, '연결 끊김') : null, p.rematch ? h('span', { class: 'tag' }, '재대결 대기') : null),
+        h('div', { class: 'ip' }, p.ip)),
+      h('div', { class: 'timer', 'data-color': p.color || '' })));
+  }
+  if (r.players.length < 2) {
+    box.append(h('div', { class: 'player' }, h('div', { class: 'stone none' }),
+      h('div', { class: 'info' }, h('div', { class: 'nm', style: 'color:var(--sub)' }, '상대를 기다리는 중…'),
+        h('div', { class: 'ip' }, '누군가 이 방에 들어오면 바로 시작합니다'))));
+  }
+
+  // 상태 문구
+  const st = $('#status');
+  st.classList.remove('mine');
+  const colorName = (c) => (c === R.BLACK ? '흑' : '백');
+  if (r.status === 'waiting') {
+    st.textContent = '상대를 기다리는 중입니다';
+  } else if (r.status === 'playing') {
+    if (r.role === 'player') {
+      if (isMyTurn()) { st.textContent = `내 차례입니다 (${colorName(r.myColor)})`; st.classList.add('mine'); }
+      else st.textContent = `상대 차례입니다 (${colorName(r.turn)})`;
+    } else st.textContent = `${colorName(r.turn)} 차례 (관전 중)`;
+  } else {
+    if (!r.winner) st.textContent = r.endReason || '대국 종료';
+    else if (r.role === 'player' && r.myColor) st.textContent = (r.winner === r.myColor ? '승리했습니다! ' : '패배했습니다. ') + `(${r.endReason})`;
+    else st.textContent = `${colorName(r.winner)} 승리 (${r.endReason})`;
+    if (r.players.length < 2) st.textContent += ' · 새 상대를 기다리는 중';
+  }
+  const forbOn = r.role === 'player' && r.myColor && R.isSubject(r.rules, r.myColor);
+  $('#boardHint').textContent = forbOn && r.status === 'playing' ? '× 표시는 금수 자리입니다' : '';
+
+  // 버튼
+  const isPlayer = r.role === 'player';
+  $('#btnResign').classList.toggle('hidden', !(isPlayer && r.status === 'playing'));
+  const canRematch = isPlayer && r.status === 'ended' && r.players.length === 2;
+  const me = r.players.find((p) => p.me);
+  $('#btnRematch').classList.toggle('hidden', !canRematch);
+  $('#btnRematch').disabled = !!(me && me.rematch);
+  $('#btnRematch').textContent = me && me.rematch ? '상대 수락 대기 중' : '재대결 (흑백 교대)';
+  $('#btnJoinSeat').classList.toggle('hidden', !(r.role === 'spectator' && r.players.length < 2));
+
+  // 채팅
+  const log = $('#chatLog');
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+  log.replaceChildren(...r.chat.map((m) => m.sys
+    ? h('div', { class: 'sys' }, '· ' + m.text)
+    : h('div', {}, h('span', { class: 'nm' }, m.name), m.text)));
+  if (atBottom || entered) log.scrollTop = log.scrollHeight;
+  $('#specList').textContent = r.spectatorNames.length ? `관전: ${r.spectatorNames.join(', ')}` : '';
+
+  if (entered) { closeModal('joinModal'); closeModal('createModal'); requestAnimationFrame(sizeCanvas); }
+  else draw();
+  updateTimers();
+}
+
+function updateTimers() {
+  const r = state && state.room;
+  document.querySelectorAll('#gPlayers .timer').forEach((el) => {
+    el.textContent = '';
+    el.classList.remove('low');
+    if (!r || r.status !== 'playing' || r.remainingMs == null) return;
+    if (Number(el.dataset.color) !== r.turn) return;
+    const left = Math.max(0, r.remainingMs - (performance.now() - recvAt));
+    const sec = Math.ceil(left / 1000);
+    el.textContent = sec + '초';
+    el.classList.toggle('low', sec <= 5);
+  });
+}
+setInterval(updateTimers, 250);
+
+$('#btnResign').addEventListener('click', () => { if (confirm('기권하시겠습니까?')) api('resign'); });
+$('#btnRematch').addEventListener('click', () => api('rematch'));
+$('#btnJoinSeat').addEventListener('click', () => api('joinRoom', { roomId: state.room.id, as: 'player' }));
+$('#btnLeave').addEventListener('click', () => {
+  const r = state.room;
+  if (r && r.status === 'playing' && r.role === 'player' && !confirm('대국 중에 나가면 기권 처리됩니다. 나가시겠습니까?')) return;
+  api('leaveRoom');
+});
+$('#chatForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('#chatText').value.trim();
+  if (!t) return;
+  $('#chatText').value = '';
+  api('chat', { text: t });
+});
+
+// ---------- 시작 ----------
+if (myName) connect(); else askName(true);
+</script>
+</body>
+</html>
