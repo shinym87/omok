@@ -1,0 +1,57 @@
+# 운영체제 임시 파일
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE와 편집기 개인 설정
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# AI Agent 개인 설정
+.claude/settings.local.json
+.claude/worktrees/
+
+# 환경 변수와 비밀정보
+.env
+.env.*
+!.env.example
+*.secret
+*.secrets
+secrets/
+credentials/
+*.pem
+*.key
+
+# 로그와 임시 파일
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.temp
+
+# Build 및 검사 결과
+build/
+**/build/
+dist/
+out/
+coverage/
+.cache/
+
+# 언어별 로컬 개발 결과
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.iml
+.gradle/
+local.properties
+captures/
