@@ -10,7 +10,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { execSync } = require('child_process');
+const { Worker } = require('worker_threads');
 const R = require('./public/rules.js');
+const AI = require('./ai.js');
 const config = require('./config.js');
 
 const PORT = config.PORT;
@@ -18,6 +20,8 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const DROP_AFTER_MS = 15000; // 연결이 끊긴 뒤 이 시간이 지나면 퇴장 처리
 const TIME_LIMITS = [0, 15, 30, 60];
 const COLOR_MODES = ['random', 'hostBlack', 'hostWhite'];
+const AI_CID = '__AI__';          // AI 대전에서 AI 자리를 나타내는 가상 참가자
+const AI_MIN_DELAY_MS = 600;      // AI가 너무 빨리 두지 않도록 최소 대기
 
 const VERSION = (() => {
   try {
@@ -62,6 +66,11 @@ function lanAddresses() {
   return out;
 }
 const nameOf = (cid) => (clients.get(cid) || {}).name || '(나감)';
+// 방 안에서 보이는 이름 (AI 포함)
+const who = (room, cid) => (cid === AI_CID ? room.aiName : nameOf(cid));
+const isAiRoom = (room) => room.mode === 'ai';
+// 대국에 참여하는 두 자리 (AI 대전이면 사람 + AI)
+const seats = (room) => (isAiRoom(room) ? [room.host, AI_CID] : room.players);
 const ipOf = (cid) => (clients.get(cid) || {}).ip || '';
 function colorOf(room, cid) {
   if (room.colors.black === cid) return R.BLACK;
@@ -76,10 +85,11 @@ function sys(room, text) {
 // ---------- 방과 대국 ----------
 
 function startGame(room, swap) {
-  if (room.players.length < 2) return;
+  const pair = seats(room);
+  if (pair.length < 2) return;
   const host = room.host;
-  const other = room.players.find((p) => p !== host);
-  const samePair = room.players.includes(room.colors.black) && room.players.includes(room.colors.white);
+  const other = pair.find((p) => p !== host);
+  const samePair = pair.includes(room.colors.black) && pair.includes(room.colors.white);
   let black;
   if (swap && samePair) black = room.colors.white;
   else if (room.colorMode === 'hostBlack') black = host;
@@ -94,8 +104,11 @@ function startGame(room, swap) {
   room.winLine = null;
   room.endReason = '';
   room.rematch.clear();
-  sys(room, `대국 시작! 흑: ${nameOf(room.colors.black)} / 백: ${nameOf(room.colors.white)}`);
+  room.aiToken++;
+  room.aiThinking = false;
+  sys(room, `대국 시작! 흑: ${who(room, room.colors.black)} / 백: ${who(room, room.colors.white)}`);
   armTimer(room);
+  requestAiMove(room);
 }
 
 function armTimer(room) {
@@ -103,6 +116,7 @@ function armTimer(room) {
   room.timer = null;
   room.deadline = 0;
   if (room.status !== 'playing' || !room.timeLimit) return;
+  if (isAiRoom(room) && room.turn === colorOf(room, AI_CID)) return; // 제한 시간은 사람에게만
   room.deadline = Date.now() + room.timeLimit * 1000;
   room.timer = setTimeout(() => {
     if (room.status !== 'playing') return;
@@ -120,8 +134,93 @@ function endGame(room, winnerColor, reason, line) {
   room.winner = winnerColor;
   room.endReason = reason;
   room.winLine = line || null;
-  const who = winnerColor === R.BLACK ? `흑(${nameOf(room.colors.black)})` : winnerColor === R.WHITE ? `백(${nameOf(room.colors.white)})` : '';
-  sys(room, winnerColor ? `${who} 승리 - ${reason}` : `대국 종료 - ${reason}`);
+  room.aiToken++;
+  room.aiThinking = false;
+  const winnerName = winnerColor === R.BLACK ? `흑(${who(room, room.colors.black)})` : winnerColor === R.WHITE ? `백(${who(room, room.colors.white)})` : '';
+  sys(room, winnerColor ? `${winnerName} 승리 - ${reason}` : `대국 종료 - ${reason}`);
+}
+
+// 착수 처리 (사람·AI 공통). 이미 검증된 수만 들어온다.
+function applyMove(room, x, y, color) {
+  room.board[R.idx(x, y)] = color;
+  room.moves.push([x, y, color]);
+  const line = R.winLine(room.board, x, y, color, room.rules);
+  if (line) return endGame(room, color, '오목 완성', line);
+  if (room.moves.length >= R.SIZE * R.SIZE) return endGame(room, 0, '판이 가득 차서 무승부');
+  room.turn = 3 - color;
+  armTimer(room);
+  requestAiMove(room);
+}
+
+function checkMove(room, x, y, color) {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || !R.inBounds(x, y)) return '잘못된 위치입니다.';
+  if (room.board[R.idx(x, y)] !== R.EMPTY) return '이미 돌이 있는 자리입니다.';
+  const fb = R.forbiddenReason(room.board, x, y, color, room.rules);
+  if (fb) return `금수 자리입니다 (${R.FORBID_LABEL[fb]}).`;
+  return null;
+}
+
+// ---------- AI ----------
+
+let aiWorker = null;
+let aiJobSeq = 0;
+const aiJobs = new Map();
+
+function getAiWorker() {
+  if (aiWorker) return aiWorker;
+  aiWorker = new Worker(path.join(__dirname, 'ai-worker.js'));
+  aiWorker.on('message', (m) => {
+    const cb = aiJobs.get(m.id);
+    aiJobs.delete(m.id);
+    if (cb) cb(m);
+  });
+  const reset = (err) => {
+    if (err) console.error('[AI] 작업 스레드 오류:', err);
+    aiWorker = null;
+    for (const cb of aiJobs.values()) cb({ move: null, error: 'worker' });
+    aiJobs.clear();
+  };
+  aiWorker.on('error', reset);
+  aiWorker.on('exit', (code) => { if (code !== 0) reset(new Error(`exit ${code}`)); else reset(); });
+  return aiWorker;
+}
+
+function requestAiMove(room) {
+  if (!isAiRoom(room) || room.status !== 'playing') return;
+  const aiColor = colorOf(room, AI_CID);
+  if (room.turn !== aiColor) return;
+  const token = ++room.aiToken;
+  room.aiThinking = true;
+  const started = Date.now();
+  const id = ++aiJobSeq;
+  aiJobs.set(id, (res) => {
+    const wait = Math.max(0, AI_MIN_DELAY_MS - (Date.now() - started));
+    setTimeout(() => {
+      // 그사이 무르기·재대결·나가기로 상황이 바뀌었으면 버린다
+      if (rooms.get(room.id) !== room || room.aiToken !== token || room.status !== 'playing' || room.turn !== aiColor) return;
+      room.aiThinking = false;
+      let mv = res && res.move;
+      if (res && res.error) console.error('[AI] 계산 실패:', res.error);
+      if (!mv || checkMove(room, mv.x, mv.y, aiColor)) mv = fallbackMove(room, aiColor);
+      if (!mv) endGame(room, 0, 'AI가 둘 곳이 없어 무승부');
+      else applyMove(room, mv.x, mv.y, aiColor);
+      schedulePush();
+    }, wait);
+  });
+  getAiWorker().postMessage({ id, board: room.board.slice(), color: aiColor, rules: room.rules, level: room.aiLevel });
+}
+
+// AI 계산이 실패했을 때 둘 자리 (가운데에서 가까운 빈칸)
+function fallbackMove(room, color) {
+  let best = null;
+  for (let y = 0; y < R.SIZE; y++) {
+    for (let x = 0; x < R.SIZE; x++) {
+      if (checkMove(room, x, y, color)) continue;
+      const d = Math.abs(x - 7) + Math.abs(y - 7);
+      if (!best || d < best.d) best = { x, y, d };
+    }
+  }
+  return best;
 }
 
 function leaveRoom(c) {
@@ -169,6 +268,8 @@ const actions = {
 
   createRoom(c, d) {
     if (c.roomId) leaveRoom(c);
+    const mode = d.mode === 'ai' ? 'ai' : 'pvp';
+    const level = AI.getLevel(d.aiLevel);
     const room = {
       id: String(roomSeq++),
       title: clip(d.title, 30) || `${c.name}님의 방`,
@@ -190,16 +291,27 @@ const actions = {
       chat: [],
       deadline: 0,
       timer: null,
+      mode,
+      aiLevel: level.id,
+      aiName: `AI ${level.name}`,
+      aiToken: 0,
+      aiThinking: false,
     };
     rooms.set(room.id, room);
     c.roomId = room.id;
-    sys(room, `${c.name}님이 방을 만들었습니다. 상대가 들어오면 바로 시작합니다.`);
+    if (mode === 'ai') {
+      sys(room, `${c.name}님이 AI 대전(${level.name}: ${level.desc})을 시작했습니다.`);
+      startGame(room, false);
+    } else {
+      sys(room, `${c.name}님이 방을 만들었습니다. 상대가 들어오면 바로 시작합니다.`);
+    }
   },
 
   joinRoom(c, d) {
     const room = rooms.get(String(d.roomId));
     if (!room) fail('이미 없어진 방입니다.');
     const asSpectator = d.as === 'spectator';
+    if (isAiRoom(room) && !asSpectator) fail('AI 대전 방은 관전만 할 수 있습니다.');
     if (c.roomId === room.id) {
       // 관전 중에 빈자리로 참가
       if (!asSpectator && room.spectators.has(c.cid)) {
@@ -233,16 +345,35 @@ const actions = {
     if (!color) fail('관전 중에는 둘 수 없습니다.');
     if (room.turn !== color) fail('상대 차례입니다.');
     const x = Number(d.x), y = Number(d.y);
-    if (!Number.isInteger(x) || !Number.isInteger(y) || !R.inBounds(x, y)) fail('잘못된 위치입니다.');
-    if (room.board[R.idx(x, y)] !== R.EMPTY) fail('이미 돌이 있는 자리입니다.');
-    const fb = R.forbiddenReason(room.board, x, y, color, room.rules);
-    if (fb) fail(`금수 자리입니다 (${R.FORBID_LABEL[fb]}).`);
-    room.board[R.idx(x, y)] = color;
-    room.moves.push([x, y]);
-    const line = R.winLine(room.board, x, y, color, room.rules);
-    if (line) return endGame(room, color, '오목 완성', line);
-    if (room.moves.length >= R.SIZE * R.SIZE) return endGame(room, 0, '판이 가득 차서 무승부');
-    room.turn = 3 - color;
+    const err = checkMove(room, x, y, color);
+    if (err) fail(err);
+    applyMove(room, x, y, color);
+  },
+
+  // 무르기 (AI 대전 전용): 내 마지막 수와 그 뒤 AI 수를 되돌린다. 진 뒤에도 가능.
+  undo(c) {
+    const room = myRoom(c);
+    if (!isAiRoom(room)) fail('무르기는 AI 대전에서만 할 수 있습니다.');
+    const color = colorOf(room, c.cid);
+    if (!color || room.host !== c.cid) fail('관전 중에는 무를 수 없습니다.');
+    if (room.status !== 'playing' && room.status !== 'ended') fail('지금은 무를 수 없습니다.');
+    let k = room.moves.length - 1;
+    while (k >= 0 && room.moves[k][2] !== color) k--;
+    if (k < 0) fail('무를 수가 없습니다.');
+    for (let i = room.moves.length - 1; i >= k; i--) {
+      const [x, y] = room.moves[i];
+      room.board[R.idx(x, y)] = R.EMPTY;
+    }
+    room.moves.length = k;
+    room.aiToken++;
+    room.aiThinking = false;
+    room.status = 'playing';
+    room.winner = 0;
+    room.winLine = null;
+    room.endReason = '';
+    room.turn = color;
+    room.undoCount = (room.undoCount || 0) + 1;
+    sys(room, `${c.name}님이 한 수 물렀습니다.`);
     armTimer(room);
   },
 
@@ -255,6 +386,11 @@ const actions = {
 
   rematch(c) {
     const room = myRoom(c);
+    if (isAiRoom(room)) {
+      if (room.status !== 'ended' || room.host !== c.cid) fail('지금은 재대결을 할 수 없습니다.');
+      room.undoCount = 0;
+      return startGame(room, true);
+    }
     if (room.status !== 'ended' || room.players.length < 2 || !room.players.includes(c.cid)) fail('지금은 재대결을 할 수 없습니다.');
     room.rematch.add(c.cid);
     if (room.rematch.size >= 2) startGame(room, true);
@@ -280,10 +416,12 @@ function roomSummary(r) {
     timeLimit: r.timeLimit,
     colorMode: r.colorMode,
     host: nameOf(r.host),
-    players: r.players.map(nameOf),
+    players: seats(r).map((p) => who(r, p)),
     spectators: r.spectators.size,
-    joinable: r.players.length < 2,
-    status: r.players.length < 2 ? 'waiting' : r.status,
+    mode: r.mode,
+    aiLevel: isAiRoom(r) ? r.aiLevel : null,
+    joinable: !isAiRoom(r) && r.players.length < 2,
+    status: !isAiRoom(r) && r.players.length < 2 ? 'waiting' : r.status,
   };
 }
 
@@ -292,6 +430,7 @@ function snapshot(c) {
   const snap = {
     version: VERSION,
     me: { name: c.name, ip: c.ip },
+    aiLevels: AI.publicLevels(),
     shareUrls: lanAddresses().map((a) => `http://${a}:${port}`),
     rooms: [...rooms.values()].map(roomSummary),
     users: [...clients.values()].map((u) => ({
@@ -310,13 +449,21 @@ function snapshot(c) {
       status: r.status,
       role: r.players.includes(c.cid) ? 'player' : 'spectator',
       myColor: r.players.includes(c.cid) ? colorOf(r, c.cid) : 0,
-      players: r.players.map((p) => {
+      players: seats(r).map((p) => {
+        if (p === AI_CID) {
+          const lv = AI.getLevel(r.aiLevel);
+          return { name: r.aiName, ip: lv.desc, color: colorOf(r, p), host: false, me: false, online: true, rematch: false, ai: true };
+        }
         const pc = clients.get(p);
         return {
           name: nameOf(p), ip: ipOf(p), color: colorOf(r, p), host: p === r.host,
           me: p === c.cid, online: !!(pc && pc.res), rematch: r.rematch.has(p),
         };
       }),
+      aiThinking: !!r.aiThinking,
+      undoCount: r.undoCount || 0,
+      canUndo: isAiRoom(r) && r.host === c.cid && (r.status === 'playing' || r.status === 'ended') &&
+        r.moves.some((m) => m[2] === colorOf(r, c.cid)),
       spectatorNames: [...r.spectators].map(nameOf),
       board: r.board.join(''),
       turn: r.turn,

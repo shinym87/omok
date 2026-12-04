@@ -131,6 +131,78 @@ test('관전자는 둘 수 없고, 꽉 찬 방에는 참가할 수 없음', asyn
   A.ctrl.abort(); B.ctrl.abort(); C.ctrl.abort();
 });
 
+async function until(fn, ms = 8000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (fn()) return true; await wait(50); }
+  return false;
+}
+const stoneCount = (room) => [...room.board].filter((v) => v !== '0').length;
+
+test('AI 대전: AI가 응수하고, 무르기로 내 수와 AI 수가 함께 되돌아감', async () => {
+  const A = makeClient('사람'); const S = makeClient('구경꾼');
+  await wait(200);
+  let j = await A.api('createRoom', { mode: 'ai', aiLevel: 2, colorMode: 'hostBlack', title: 'AI 연습' });
+  assert.ok(j.ok);
+  let r = A.last.room;
+  assert.strictEqual(r.mode, 'ai');
+  assert.strictEqual(r.status, 'playing', 'AI 대전은 바로 시작');
+  assert.strictEqual(r.myColor, 1);
+  assert.strictEqual(r.players.length, 2);
+  assert.ok(r.players.some((p) => p.ai && p.name.includes('초급')));
+  assert.strictEqual(r.canUndo, false, '아직 둔 수가 없으면 무르기 불가');
+
+  // 다른 사람은 관전만
+  const summary = S.last.rooms.find((x) => x.title === 'AI 연습');
+  assert.strictEqual(summary.joinable, false);
+  assert.strictEqual((await S.api('joinRoom', { roomId: summary.id, as: 'player' })).ok, false);
+  assert.ok((await S.api('joinRoom', { roomId: summary.id, as: 'spectator' })).ok);
+  assert.strictEqual((await S.api('undo')).ok, false, '관전자는 무르기 불가');
+
+  assert.ok((await A.api('move', { x: 7, y: 7 })).ok);
+  assert.ok(A.last.room.aiThinking || stoneCount(A.last.room) === 2);
+  assert.strictEqual((await A.api('move', { x: 8, y: 8 })).ok, false, 'AI 차례에는 둘 수 없음');
+  assert.ok(await until(() => stoneCount(A.last.room) === 2 && A.last.room.turn === 1), 'AI가 한 수 둬야 함');
+  assert.strictEqual(A.last.room.aiThinking, false);
+  assert.ok(A.last.room.canUndo);
+
+  assert.ok((await A.api('undo')).ok);
+  r = A.last.room;
+  assert.strictEqual(stoneCount(r), 0, '내 수 + AI 수가 같이 지워짐');
+  assert.strictEqual(r.turn, 1);
+  assert.strictEqual(r.undoCount, 1);
+
+  // 두자마자 무르면(AI 생각 중) 내 수만 지워지고 AI 응답은 버려짐
+  assert.ok((await A.api('move', { x: 7, y: 7 })).ok);
+  assert.ok((await A.api('undo')).ok);
+  await wait(1200);
+  assert.strictEqual(stoneCount(A.last.room), 0, '취소된 AI 응답은 반영되지 않음');
+  assert.strictEqual(A.last.room.turn, 1);
+
+  // 기권 후 다시 하기: 흑백 교대 → AI가 흑으로 먼저 둠
+  assert.ok((await A.api('resign')).ok);
+  assert.strictEqual(A.last.room.status, 'ended');
+  assert.ok((await A.api('rematch')).ok);
+  assert.strictEqual(A.last.room.myColor, 2);
+  assert.ok(await until(() => stoneCount(A.last.room) === 1 && A.last.room.turn === 2), 'AI가 흑으로 첫 수');
+
+  await A.api('leaveRoom');
+  assert.ok(!S.last.rooms.some((x) => x.title === 'AI 연습'), '사람이 나가면 방이 없어짐');
+  assert.strictEqual(S.last.room, null);
+  A.ctrl.abort(); S.ctrl.abort();
+});
+
+test('사람 대전에서는 무르기 불가', async () => {
+  const A = makeClient('갑'); const B = makeClient('을');
+  await wait(200);
+  await A.api('createRoom', { title: '무르기 금지' });
+  await B.api('joinRoom', { roomId: B.last.rooms.find((r) => r.title === '무르기 금지').id, as: 'player' });
+  const black = A.last.room.myColor === 1 ? A : B;
+  await black.api('move', { x: 7, y: 7 });
+  const j = await black.api('undo');
+  assert.strictEqual(j.ok, false);
+  A.ctrl.abort(); B.ctrl.abort();
+});
+
 test('자동 업데이트용 상태 확인은 서버 PC에서만', async () => {
   const r = await fetch(BASE + '/internal/status');
   assert.strictEqual(r.status, 200);

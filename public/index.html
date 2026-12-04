@@ -111,6 +111,13 @@
   .rule-view .off { color: #9a9288; }
   .rule-view .off .mark { background: #eee; color: #aaa; }
   .rule-view .off .lb { text-decoration: line-through; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg label { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .seg input { accent-color: var(--accent); }
+  .seg label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .chip.ai { background: #e6eefb; color: #2d5aa6; font-weight: 600; }
+  .stone.thinking { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
   .kv { display: grid; grid-template-columns: 90px 1fr; gap: 6px 10px; margin-bottom: 14px; }
   .kv .k { color: var(--sub); }
   .kv .v { font-weight: 600; word-break: break-all; }
@@ -168,6 +175,7 @@
       <div class="btns">
         <button id="btnJoinSeat" class="primary hidden">대국 참가</button>
         <button id="btnRematch" class="primary hidden">재대결</button>
+        <button id="btnUndo" class="hidden">무르기</button>
         <button id="btnResign" class="hidden">기권</button>
         <button id="btnLeave">나가기</button>
       </div>
@@ -204,6 +212,18 @@
   <form class="modal" id="createForm">
     <h3>방 만들기</h3>
     <div class="field">
+      <span class="field-label">대전 방식</span>
+      <div class="seg">
+        <label><input type="radio" name="cMode" value="pvp" checked> 사람 대전</label>
+        <label><input type="radio" name="cMode" value="ai"> AI 대전</label>
+      </div>
+    </div>
+    <div class="field hidden" id="cAiBox">
+      <label for="cAiLevel">AI 난이도</label>
+      <select id="cAiLevel"></select>
+      <div class="muted" style="margin-top:6px">"N수 앞"은 AI와 내가 번갈아 두는 수를 하나씩 센 것입니다. AI 대전에서는 무르기를 쓸 수 있고, 다른 사람은 관전만 할 수 있습니다.</div>
+    </div>
+    <div class="field">
       <label for="cTitle">방 제목</label>
       <input type="text" id="cTitle" maxlength="30" autocomplete="off">
     </div>
@@ -217,7 +237,7 @@
     </div>
     <div class="row">
       <div class="field">
-        <label for="cColor">돌 색</label>
+        <label for="cColor" id="cColorLabel">돌 색</label>
         <select id="cColor">
           <option value="random">랜덤</option>
           <option value="hostBlack">방장이 흑</option>
@@ -225,7 +245,7 @@
         </select>
       </div>
       <div class="field">
-        <label for="cTime">한 수 제한 시간</label>
+        <label for="cTime" id="cTimeLabel">한 수 제한 시간</label>
         <select id="cTime">
           <option value="0">없음</option>
           <option value="15">15초</option>
@@ -350,6 +370,8 @@ async function api(action, data) {
 // ---------- 표시용 문구 ----------
 const COLOR_MODE_TEXT = { random: '랜덤', hostBlack: '방장이 흑', hostWhite: '방장이 백' };
 const timeText = (s) => (s ? `한 수 ${s}초` : '시간 제한 없음');
+function levelOf(id) { return ((state && state.aiLevels) || []).find((l) => l.id === id) || { name: '', desc: '' }; }
+const levelName = (id) => levelOf(id).name;
 function ruleChips(rules) {
   const on = R.RULE_DEFS.filter((d) => rules[d.key]);
   const box = h('div', { class: 'chips' });
@@ -395,6 +417,7 @@ function renderLobby() {
     const who = r.players.length === 2 ? `${r.players[0]} vs ${r.players[1]}` : `${r.players[0] || ''} 님이 상대를 기다리는 중`;
     list.append(h('div', { class: 'room-card', onclick: () => openJoin(r.id) },
       h('div', { class: 'rc-top' }, statusBadge(r.status), h('span', { class: 'rc-title' }, r.title)),
+      r.mode === 'ai' ? h('div', { class: 'chips' }, h('span', { class: 'chip ai' }, `AI 대전 · ${levelName(r.aiLevel)}`)) : null,
       ruleChips(r.rules),
       h('div', { class: 'rc-meta' }, who),
       h('div', { class: 'rc-meta' }, `${timeText(r.timeLimit)} · 돌 색 ${COLOR_MODE_TEXT[r.colorMode]}${r.spectators ? ` · 관전 ${r.spectators}명` : ''}`)));
@@ -442,7 +465,8 @@ function fillJoin() {
   const info = $('#jInfo');
   info.replaceChildren(
     h('span', { class: 'k' }, '방장'), h('span', { class: 'v' }, r.host),
-    h('span', { class: 'k' }, '상태'), h('span', { class: 'v' }, r.joinable ? '상대를 기다리는 중' : `대국 중 (${r.players.join(' vs ')})`),
+    h('span', { class: 'k' }, '대전 방식'), h('span', { class: 'v' }, r.mode === 'ai' ? `AI 대전 · ${levelName(r.aiLevel)} (${levelOf(r.aiLevel).desc})` : '사람 대전'),
+    h('span', { class: 'k' }, '상태'), h('span', { class: 'v' }, r.joinable ? '상대를 기다리는 중' : `${r.status === 'ended' ? '대국 종료' : '대국 중'} (${r.players.join(' vs ')})`),
     h('span', { class: 'k' }, '제한 시간'), h('span', { class: 'v' }, timeText(r.timeLimit)),
     h('span', { class: 'k' }, '돌 색'), h('span', { class: 'v' }, COLOR_MODE_TEXT[r.colorMode]));
   const ul = $('#jRules');
@@ -454,7 +478,7 @@ function fillJoin() {
       h('span', {}, h('span', { class: 'lb' }, d.label), h('div', { class: 'muted' }, d.desc))));
   }
   $('#jJoin').disabled = !r.joinable;
-  $('#jJoin').textContent = r.joinable ? '대국 참가' : '자리 없음';
+  $('#jJoin').textContent = r.joinable ? '대국 참가' : r.mode === 'ai' ? 'AI 대전은 관전만 가능' : '자리 없음';
   return true;
 }
 $('#jJoin').addEventListener('click', async () => {
@@ -478,10 +502,32 @@ const ruleInputs = {};
   }
 })();
 function resetRules() { for (const d of R.RULE_DEFS) ruleInputs[d.key].checked = d.default; }
+const createMode = () => document.querySelector('input[name=cMode]:checked').value;
+function syncCreateMode() {
+  const ai = createMode() === 'ai';
+  $('#cAiBox').classList.toggle('hidden', !ai);
+  $('#cColorLabel').textContent = ai ? '내 돌 색' : '돌 색';
+  const opts = $('#cColor').options;
+  opts[1].textContent = ai ? '내가 흑' : '방장이 흑';
+  opts[2].textContent = ai ? '내가 백' : '방장이 백';
+  $('#cTimeLabel').textContent = ai ? '내 한 수 제한 시간' : '한 수 제한 시간';
+  const name = state ? state.me.name : myName;
+  const t = $('#cTitle');
+  if (!t.dataset.edited) t.value = ai ? `${name}님 vs AI ${levelName(Number($('#cAiLevel').value))}` : `${name}님의 방`;
+}
+document.querySelectorAll('input[name=cMode]').forEach((r) => r.addEventListener('change', syncCreateMode));
+$('#cAiLevel').addEventListener('change', syncCreateMode);
+$('#cTitle').addEventListener('input', () => { $('#cTitle').dataset.edited = '1'; });
 $('#cRulesReset').addEventListener('click', resetRules);
 $('#btnCreate').addEventListener('click', () => {
-  $('#cTitle').value = `${state ? state.me.name : myName}님의 방`;
+  const sel = $('#cAiLevel');
+  if (state && !sel.options.length) {
+    for (const l of state.aiLevels) sel.append(h('option', { value: l.id }, `${l.name} - ${l.desc}`));
+    sel.value = '3';
+  }
+  delete $('#cTitle').dataset.edited;
   resetRules();
+  syncCreateMode();
   openModal('createModal');
   setTimeout(() => $('#cTitle').select(), 0);
 });
@@ -489,7 +535,10 @@ $('#createForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const rules = {};
   for (const d of R.RULE_DEFS) rules[d.key] = ruleInputs[d.key].checked;
-  const j = await api('createRoom', { title: $('#cTitle').value, rules, colorMode: $('#cColor').value, timeLimit: Number($('#cTime').value) });
+  const j = await api('createRoom', {
+    title: $('#cTitle').value, rules, colorMode: $('#cColor').value, timeLimit: Number($('#cTime').value),
+    mode: createMode(), aiLevel: Number($('#cAiLevel').value),
+  });
   if (j.ok) closeModal('createModal');
 });
 
@@ -668,7 +717,9 @@ function renderGame() {
 
   $('#gTitle').textContent = r.title;
   $('#gRules').replaceWith(Object.assign(ruleChips(r.rules), { id: 'gRules' }));
-  $('#gMeta').textContent = `${timeText(r.timeLimit)} · 돌 색 ${COLOR_MODE_TEXT[r.colorMode]} · ${r.moveCount}수`;
+  $('#gMeta').textContent = (r.mode === 'ai'
+    ? `AI 대전 · ${levelName(r.aiLevel)} · 내 ${timeText(r.timeLimit)}${r.undoCount ? ` · 무르기 ${r.undoCount}번` : ''}`
+    : `${timeText(r.timeLimit)} · 돌 색 ${COLOR_MODE_TEXT[r.colorMode]}`) + ` · ${r.moveCount}수`;
 
   // 참가자
   const box = $('#gPlayers');
@@ -677,15 +728,17 @@ function renderGame() {
   for (const p of players) {
     const started = r.status !== 'waiting' && p.color;
     const turn = r.status === 'playing' && p.color === r.turn;
+    const thinking = p.ai && turn && r.aiThinking;
     box.append(h('div', { class: 'player' + (turn ? ' turn' : '') },
-      h('div', { class: 'stone ' + (started ? (p.color === R.BLACK ? 'b' : 'w') : 'none') }),
+      h('div', { class: 'stone ' + (started ? (p.color === R.BLACK ? 'b' : 'w') : 'none') + (thinking ? ' thinking' : '') }),
       h('div', { class: 'info' },
-        h('div', { class: 'nm' }, p.name, p.me ? h('span', { class: 'tag' }, '나') : null, p.host ? h('span', { class: 'tag' }, '방장') : null,
+        h('div', { class: 'nm' }, p.name, p.me ? h('span', { class: 'tag' }, '나') : null, p.host && r.mode !== 'ai' ? h('span', { class: 'tag' }, '방장') : null,
+          thinking ? h('span', { class: 'tag' }, '생각 중…') : null,
           !p.online ? h('span', { class: 'tag' }, '연결 끊김') : null, p.rematch ? h('span', { class: 'tag' }, '재대결 대기') : null),
         h('div', { class: 'ip' }, p.ip)),
       h('div', { class: 'timer', 'data-color': p.color || '' })));
   }
-  if (r.players.length < 2) {
+  if (r.players.length < 2 && r.mode !== 'ai') {
     box.append(h('div', { class: 'player' }, h('div', { class: 'stone none' }),
       h('div', { class: 'info' }, h('div', { class: 'nm', style: 'color:var(--sub)' }, '상대를 기다리는 중…'),
         h('div', { class: 'ip' }, '누군가 이 방에 들어오면 바로 시작합니다'))));
@@ -700,13 +753,15 @@ function renderGame() {
   } else if (r.status === 'playing') {
     if (r.role === 'player') {
       if (isMyTurn()) { st.textContent = `내 차례입니다 (${colorName(r.myColor)})`; st.classList.add('mine'); }
+      else if (r.mode === 'ai') st.textContent = `AI가 생각 중입니다… (${colorName(r.turn)})`;
       else st.textContent = `상대 차례입니다 (${colorName(r.turn)})`;
     } else st.textContent = `${colorName(r.turn)} 차례 (관전 중)`;
   } else {
     if (!r.winner) st.textContent = r.endReason || '대국 종료';
     else if (r.role === 'player' && r.myColor) st.textContent = (r.winner === r.myColor ? '승리했습니다! ' : '패배했습니다. ') + `(${r.endReason})`;
     else st.textContent = `${colorName(r.winner)} 승리 (${r.endReason})`;
-    if (r.players.length < 2) st.textContent += ' · 새 상대를 기다리는 중';
+    if (r.players.length < 2 && r.mode !== 'ai') st.textContent += ' · 새 상대를 기다리는 중';
+    if (r.mode === 'ai' && r.canUndo && r.winner && r.winner !== r.myColor) st.textContent += ' · 무르기로 이어 둘 수 있습니다';
   }
   const forbOn = r.role === 'player' && r.myColor && R.isSubject(r.rules, r.myColor);
   $('#boardHint').textContent = forbOn && r.status === 'playing' ? '× 표시는 금수 자리입니다' : '';
@@ -715,10 +770,12 @@ function renderGame() {
   const isPlayer = r.role === 'player';
   $('#btnResign').classList.toggle('hidden', !(isPlayer && r.status === 'playing'));
   const canRematch = isPlayer && r.status === 'ended' && r.players.length === 2;
+  $('#btnUndo').classList.toggle('hidden', !(r.mode === 'ai' && isPlayer));
+  $('#btnUndo').disabled = !r.canUndo;
   const me = r.players.find((p) => p.me);
   $('#btnRematch').classList.toggle('hidden', !canRematch);
   $('#btnRematch').disabled = !!(me && me.rematch);
-  $('#btnRematch').textContent = me && me.rematch ? '상대 수락 대기 중' : '재대결 (흑백 교대)';
+  $('#btnRematch').textContent = me && me.rematch ? '상대 수락 대기 중' : r.mode === 'ai' ? '다시 하기 (흑백 교대)' : '재대결 (흑백 교대)';
   $('#btnJoinSeat').classList.toggle('hidden', !(r.role === 'spectator' && r.players.length < 2));
 
   // 채팅
@@ -752,6 +809,7 @@ setInterval(updateTimers, 250);
 
 $('#btnResign').addEventListener('click', () => { if (confirm('기권하시겠습니까?')) api('resign'); });
 $('#btnRematch').addEventListener('click', () => api('rematch'));
+$('#btnUndo').addEventListener('click', () => api('undo'));
 $('#btnJoinSeat').addEventListener('click', () => api('joinRoom', { roomId: state.room.id, as: 'player' }));
 $('#btnLeave').addEventListener('click', () => {
   const r = state.room;
