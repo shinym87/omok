@@ -11,8 +11,9 @@ const path = require('path');
 const os = require('os');
 const { execSync } = require('child_process');
 const R = require('./public/rules.js');
+const config = require('./config.js');
 
-const PORT = Number(process.env.PORT || process.argv[2] || 3000);
+const PORT = config.PORT;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DROP_AFTER_MS = 15000; // 연결이 끊긴 뒤 이 시간이 지나면 퇴장 처리
 const TIME_LIMITS = [0, 15, 30, 60];
@@ -449,8 +450,12 @@ setInterval(() => {
 }, 20000).unref();
 
 server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') console.error(`[오목] ${PORT}번 포트를 이미 다른 프로그램이 쓰고 있습니다. 다른 포트로 실행하세요. 예: set PORT=3001`);
-  else console.error(e);
+  if (e.code === 'EADDRINUSE') {
+    console.error(`[오목] ${PORT}번 포트를 이미 다른 프로그램이 쓰고 있습니다.`);
+    console.error('[오목] 오목 폴더의 .env.example을 복사해 .env로 이름을 바꾸고, PORT 값을 다른 번호로 바꾼 뒤 다시 실행하세요.');
+    process.exit(2);
+  }
+  console.error(e);
   process.exit(1);
 });
 

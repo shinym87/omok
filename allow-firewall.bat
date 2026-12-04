@@ -1,7 +1,14 @@
 @echo off
 chcp 65001 > nul
 rem 관리자 권한으로 실행해야 합니다. (우클릭 - 관리자 권한으로 실행)
-set PORT=3000
+rem 포트는 .env의 PORT 값을 쓰고, 없으면 7777을 쓴다.
+cd /d "%~dp0"
+set PORT=7777
+if exist .env (
+  for /f "usebackq eol=# tokens=1,* delims==" %%a in (".env") do (
+    if /i "%%a"=="PORT" set PORT=%%b
+  )
+)
 net session > nul 2> nul
 if errorlevel 1 (
   echo 관리자 권한이 필요합니다. 이 파일을 우클릭해서 "관리자 권한으로 실행"을 눌러주세요.
