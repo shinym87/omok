@@ -1,8 +1,10 @@
 'use strict';
 /*
- * 사내 오목 서버
+ * 사내 게임방 서버 (공통 부분)
  * - 외부 라이브러리 없이 Node.js 기본 기능만 사용한다.
  * - 화면 갱신은 SSE(/events), 사용자 동작은 POST(/api/<action>)로 받는다.
+ * - 접속자, 방 목록, 입장·퇴장, 채팅, 방장 시작은 여기서 처리하고
+ *   게임 진행은 games/<게임>.js 모듈이 맡는다.
  * - 모든 상태는 메모리에만 있고, 서버를 다시 켜면 사라진다.
  */
 const http = require('http');
@@ -10,18 +12,19 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { execSync } = require('child_process');
-const { Worker } = require('worker_threads');
-const R = require('./public/rules.js');
-const AI = require('./ai.js');
 const config = require('./config.js');
+const party = require('./games/party.js');
+
+const GAMES = {
+  omok: require('./games/omok.js'),
+  liar: require('./games/liar.js'),
+  catchmind: require('./games/catchmind.js'),
+};
+const GAME_ORDER = ['omok', 'liar', 'catchmind'];
 
 const PORT = config.PORT;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DROP_AFTER_MS = 15000; // 연결이 끊긴 뒤 이 시간이 지나면 퇴장 처리
-const TIME_LIMITS = [0, 15, 30, 60];
-const COLOR_MODES = ['random', 'hostBlack', 'hostWhite'];
-const AI_CID = '__AI__';          // AI 대전에서 AI 자리를 나타내는 가상 참가자
-const AI_MIN_DELAY_MS = 600;      // AI가 너무 빨리 두지 않도록 최소 대기
 
 const VERSION = (() => {
   try {
@@ -32,11 +35,14 @@ const VERSION = (() => {
   }
 })();
 
+const JS = 'application/javascript; charset=utf-8';
 const STATIC_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
-  '/rules.js': ['rules.js', 'application/javascript; charset=utf-8'],
+  '/rules.js': ['rules.js', JS],
 };
+// 게임별 화면 파일: /games/<이름>.js → public/games/<이름>.js
+const GAME_SCRIPT = /^\/games\/([a-z]+)\.js$/;
 
 /** @type {Map<string, any>} cid -> 접속자 */
 const clients = new Map();
@@ -56,172 +62,54 @@ function cleanIp(ip) {
 function clip(s, n) {
   return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
 }
+
+// 공유 주소로 보여줄 IP. VMware·VirtualBox·Hyper-V·WSL·Docker 같은 가상 어댑터는 다른 PC에서 접속할 수 없으므로 뺀다.
+const VIRTUAL_ADAPTER = /vmware|vmnet|virtualbox|vbox|vethernet|hyper-v|wsl|docker|loopback|tailscale|zerotier|npcap|bluetooth/i;
 function lanAddresses() {
-  const out = [];
-  for (const list of Object.values(os.networkInterfaces())) {
+  const all = [], real = [];
+  for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list || []) {
-      if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+      if (a.family !== 'IPv4' && a.family !== 4) continue;
+      if (a.internal) continue;
+      all.push(a.address);
+      if (!VIRTUAL_ADAPTER.test(name)) real.push(a.address);
     }
   }
-  return out;
+  return real.length ? real : all;
 }
+
 const nameOf = (cid) => (clients.get(cid) || {}).name || '(나감)';
-// 방 안에서 보이는 이름 (AI 포함)
-const who = (room, cid) => (cid === AI_CID ? room.aiName : nameOf(cid));
-const isAiRoom = (room) => room.mode === 'ai';
-// 대국에 참여하는 두 자리 (AI 대전이면 사람 + AI)
-const seats = (room) => (isAiRoom(room) ? [room.host, AI_CID] : room.players);
 const ipOf = (cid) => (clients.get(cid) || {}).ip || '';
-function colorOf(room, cid) {
-  if (room.colors.black === cid) return R.BLACK;
-  if (room.colors.white === cid) return R.WHITE;
-  return 0;
-}
-function sys(room, text) {
-  room.chat.push({ sys: true, text, t: Date.now() });
-  if (room.chat.length > 60) room.chat.splice(0, room.chat.length - 60);
-}
+const isOnline = (cid) => { const c = clients.get(cid); return !!(c && c.res); };
 
-// ---------- 방과 대국 ----------
-
-function startGame(room, swap) {
-  const pair = seats(room);
-  if (pair.length < 2) return;
-  const host = room.host;
-  const other = pair.find((p) => p !== host);
-  const samePair = pair.includes(room.colors.black) && pair.includes(room.colors.white);
-  let black;
-  if (swap && samePair) black = room.colors.white;
-  else if (room.colorMode === 'hostBlack') black = host;
-  else if (room.colorMode === 'hostWhite') black = other;
-  else black = Math.random() < 0.5 ? host : other;
-  room.colors = { black, white: black === host ? other : host };
-  room.board = R.newBoard();
-  room.turn = R.BLACK;
-  room.status = 'playing';
-  room.moves = [];
-  room.winner = 0;
-  room.winLine = null;
-  room.endReason = '';
-  room.rematch.clear();
-  room.aiToken++;
-  room.aiThinking = false;
-  sys(room, `대국 시작! 흑: ${who(room, room.colors.black)} / 백: ${who(room, room.colors.white)}`);
-  armTimer(room);
-  requestAiMove(room);
+/**
+ * 방 채팅·안내 메시지
+ * opts.to: 이 사람들(cid 목록)에게만 보임, opts.kind: 화면 꾸밈용 구분 ('correct', 'warn' 등)
+ */
+function sys(room, text, opts) {
+  pushChat(room, Object.assign({ sys: true, text, t: Date.now() }, opts || {}));
+}
+function pushChat(room, msg) {
+  room.chat.push(msg);
+  if (room.chat.length > 80) room.chat.splice(0, room.chat.length - 80);
 }
 
-function armTimer(room) {
-  clearTimeout(room.timer);
-  room.timer = null;
-  room.deadline = 0;
-  if (room.status !== 'playing' || !room.timeLimit) return;
-  if (isAiRoom(room) && room.turn === colorOf(room, AI_CID)) return; // 제한 시간은 사람에게만
-  room.deadline = Date.now() + room.timeLimit * 1000;
-  room.timer = setTimeout(() => {
-    if (room.status !== 'playing') return;
-    const loser = room.turn;
-    endGame(room, 3 - loser, `${loser === R.BLACK ? '흑' : '백'} 시간 초과`);
-    schedulePush();
-  }, room.timeLimit * 1000 + 300);
-}
-
-function endGame(room, winnerColor, reason, line) {
-  clearTimeout(room.timer);
-  room.timer = null;
-  room.deadline = 0;
-  room.status = 'ended';
-  room.winner = winnerColor;
-  room.endReason = reason;
-  room.winLine = line || null;
-  room.aiToken++;
-  room.aiThinking = false;
-  const winnerName = winnerColor === R.BLACK ? `흑(${who(room, room.colors.black)})` : winnerColor === R.WHITE ? `백(${who(room, room.colors.white)})` : '';
-  sys(room, winnerColor ? `${winnerName} 승리 - ${reason}` : `대국 종료 - ${reason}`);
-}
-
-// 착수 처리 (사람·AI 공통). 이미 검증된 수만 들어온다.
-function applyMove(room, x, y, color) {
-  room.board[R.idx(x, y)] = color;
-  room.moves.push([x, y, color]);
-  const line = R.winLine(room.board, x, y, color, room.rules);
-  if (line) return endGame(room, color, '오목 완성', line);
-  if (room.moves.length >= R.SIZE * R.SIZE) return endGame(room, 0, '판이 가득 차서 무승부');
-  room.turn = 3 - color;
-  armTimer(room);
-  requestAiMove(room);
-}
-
-function checkMove(room, x, y, color) {
-  if (!Number.isInteger(x) || !Number.isInteger(y) || !R.inBounds(x, y)) return '잘못된 위치입니다.';
-  if (room.board[R.idx(x, y)] !== R.EMPTY) return '이미 돌이 있는 자리입니다.';
-  const fb = R.forbiddenReason(room.board, x, y, color, room.rules);
-  if (fb) return `금수 자리입니다 (${R.FORBID_LABEL[fb]}).`;
-  return null;
-}
-
-// ---------- AI ----------
-
-let aiWorker = null;
-let aiJobSeq = 0;
-const aiJobs = new Map();
-
-function getAiWorker() {
-  if (aiWorker) return aiWorker;
-  aiWorker = new Worker(path.join(__dirname, 'ai-worker.js'));
-  aiWorker.on('message', (m) => {
-    const cb = aiJobs.get(m.id);
-    aiJobs.delete(m.id);
-    if (cb) cb(m);
-  });
-  const reset = (err) => {
-    if (err) console.error('[AI] 작업 스레드 오류:', err);
-    aiWorker = null;
-    for (const cb of aiJobs.values()) cb({ move: null, error: 'worker' });
-    aiJobs.clear();
-  };
-  aiWorker.on('error', reset);
-  aiWorker.on('exit', (code) => { if (code !== 0) reset(new Error(`exit ${code}`)); else reset(); });
-  return aiWorker;
-}
-
-function requestAiMove(room) {
-  if (!isAiRoom(room) || room.status !== 'playing') return;
-  const aiColor = colorOf(room, AI_CID);
-  if (room.turn !== aiColor) return;
-  const token = ++room.aiToken;
-  room.aiThinking = true;
-  const started = Date.now();
-  const id = ++aiJobSeq;
-  aiJobs.set(id, (res) => {
-    const wait = Math.max(0, AI_MIN_DELAY_MS - (Date.now() - started));
-    setTimeout(() => {
-      // 그사이 무르기·재대결·나가기로 상황이 바뀌었으면 버린다
-      if (rooms.get(room.id) !== room || room.aiToken !== token || room.status !== 'playing' || room.turn !== aiColor) return;
-      room.aiThinking = false;
-      let mv = res && res.move;
-      if (res && res.error) console.error('[AI] 계산 실패:', res.error);
-      if (!mv || checkMove(room, mv.x, mv.y, aiColor)) mv = fallbackMove(room, aiColor);
-      if (!mv) endGame(room, 0, 'AI가 둘 곳이 없어 무승부');
-      else applyMove(room, mv.x, mv.y, aiColor);
-      schedulePush();
-    }, wait);
-  });
-  getAiWorker().postMessage({ id, board: room.board.slice(), color: aiColor, rules: room.rules, level: room.aiLevel });
-}
-
-// AI 계산이 실패했을 때 둘 자리 (가운데에서 가까운 빈칸)
-function fallbackMove(room, color) {
-  let best = null;
-  for (let y = 0; y < R.SIZE; y++) {
-    for (let x = 0; x < R.SIZE; x++) {
-      if (checkMove(room, x, y, color)) continue;
-      const d = Math.abs(x - 7) + Math.abs(y - 7);
-      if (!best || d < best.d) best = { x, y, d };
-    }
+// 방 안 사람들에게만 보내는 실시간 이벤트 (캐치마인드 그림 등)
+function broadcast(room, event, data) {
+  const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const cid of [...room.players, ...room.spectators]) {
+    const c = clients.get(cid);
+    if (c && c.res) { try { c.res.write(payload); } catch (e) { /* 무시 */ } }
   }
-  return best;
 }
+
+const ctx = { fail, sys, nameOf, ipOf, isOnline, rooms, clients, schedulePush, broadcast, clip };
+party.init(ctx);
+for (const g of Object.values(GAMES)) g.init(ctx);
+
+const gameOf = (room) => GAMES[room.game];
+
+// ---------- 방 ----------
 
 function leaveRoom(c) {
   const room = rooms.get(c.roomId);
@@ -231,13 +119,11 @@ function leaveRoom(c) {
     sys(room, `${c.name}님이 관전을 그만두었습니다.`);
     return;
   }
-  const color = colorOf(room, c.cid);
   room.players = room.players.filter((p) => p !== c.cid);
-  room.rematch.delete(c.cid);
-  if (room.status === 'playing' && color) endGame(room, 3 - color, `${c.name}님이 나가서 기권 처리`);
+  gameOf(room).onLeave(room, c);
   sys(room, `${c.name}님이 나갔습니다.`);
   if (room.players.length === 0) {
-    clearTimeout(room.timer);
+    gameOf(room).dispose(room);
     for (const s of room.spectators) {
       const sc = clients.get(s);
       if (sc) sc.roomId = null;
@@ -257,7 +143,7 @@ function myRoom(c) {
   return room;
 }
 
-// ---------- 사용자 동작 ----------
+// ---------- 사용자 동작 (공통) ----------
 
 const actions = {
   setName(c, d) {
@@ -267,63 +153,45 @@ const actions = {
   },
 
   createRoom(c, d) {
+    const game = GAMES[d.game] ? d.game : 'omok';
+    const mod = GAMES[game];
     if (c.roomId) leaveRoom(c);
-    const mode = d.mode === 'ai' ? 'ai' : 'pvp';
-    const level = AI.getLevel(d.aiLevel);
     const room = {
       id: String(roomSeq++),
-      title: clip(d.title, 30) || `${c.name}님의 방`,
-      rules: R.normalizeRules(d.rules),
-      timeLimit: TIME_LIMITS.includes(Number(d.timeLimit)) ? Number(d.timeLimit) : 0,
-      colorMode: COLOR_MODES.includes(d.colorMode) ? d.colorMode : 'random',
+      game,
+      title: clip(d.title, 30) || mod.defaultTitle(c, d),
       host: c.cid,
       players: [c.cid],
       spectators: new Set(),
-      board: R.newBoard(),
-      turn: R.BLACK,
       status: 'waiting',
-      colors: {},
-      moves: [],
-      winner: 0,
-      winLine: null,
-      endReason: '',
-      rematch: new Set(),
       chat: [],
-      deadline: 0,
-      timer: null,
-      mode,
-      aiLevel: level.id,
-      aiName: `AI ${level.name}`,
-      aiToken: 0,
-      aiThinking: false,
     };
     rooms.set(room.id, room);
     c.roomId = room.id;
-    if (mode === 'ai') {
-      sys(room, `${c.name}님이 AI 대전(${level.name}: ${level.desc})을 시작했습니다.`);
-      startGame(room, false);
-    } else {
-      sys(room, `${c.name}님이 방을 만들었습니다. 상대가 들어오면 바로 시작합니다.`);
-    }
+    mod.createRoom(room, c, d);
   },
 
   joinRoom(c, d) {
     const room = rooms.get(String(d.roomId));
     if (!room) fail('이미 없어진 방입니다.');
+    const mod = gameOf(room);
     const asSpectator = d.as === 'spectator';
-    if (isAiRoom(room) && !asSpectator) fail('AI 대전 방은 관전만 할 수 있습니다.');
     if (c.roomId === room.id) {
       // 관전 중에 빈자리로 참가
       if (!asSpectator && room.spectators.has(c.cid)) {
-        if (room.players.length >= 2) fail('빈자리가 없습니다.');
+        const blocked = mod.joinBlocked(room);
+        if (blocked) fail(blocked);
         room.spectators.delete(c.cid);
         room.players.push(c.cid);
-        sys(room, `${c.name}님이 대국에 참가했습니다.`);
-        startGame(room, false);
+        sys(room, `${c.name}님이 참가했습니다.`);
+        mod.onJoin(room, c);
       }
       return;
     }
-    if (!asSpectator && room.players.length >= 2) fail('이미 두 명이 있는 방입니다. 관전으로 들어갈 수 있습니다.');
+    if (!asSpectator) {
+      const blocked = mod.joinBlocked(room);
+      if (blocked) fail(blocked);
+    }
     if (c.roomId) leaveRoom(c);
     c.roomId = room.id;
     if (asSpectator) {
@@ -332,106 +200,65 @@ const actions = {
     } else {
       room.players.push(c.cid);
       sys(room, `${c.name}님이 들어왔습니다.`);
-      startGame(room, false);
+      mod.onJoin(room, c);
     }
   },
 
   leaveRoom(c) { leaveRoom(c); },
 
-  move(c, d) {
+  // 여럿이 하는 게임: 방장이 시작 / 한 판 더
+  start(c) {
     const room = myRoom(c);
-    if (room.status !== 'playing') fail('대국 중이 아닙니다.');
-    const color = colorOf(room, c.cid);
-    if (!color) fail('관전 중에는 둘 수 없습니다.');
-    if (room.turn !== color) fail('상대 차례입니다.');
-    const x = Number(d.x), y = Number(d.y);
-    const err = checkMove(room, x, y, color);
-    if (err) fail(err);
-    applyMove(room, x, y, color);
-  },
-
-  // 무르기 (AI 대전 전용): 내 마지막 수와 그 뒤 AI 수를 되돌린다. 진 뒤에도 가능.
-  undo(c) {
-    const room = myRoom(c);
-    if (!isAiRoom(room)) fail('무르기는 AI 대전에서만 할 수 있습니다.');
-    const color = colorOf(room, c.cid);
-    if (!color || room.host !== c.cid) fail('관전 중에는 무를 수 없습니다.');
-    if (room.status !== 'playing' && room.status !== 'ended') fail('지금은 무를 수 없습니다.');
-    let k = room.moves.length - 1;
-    while (k >= 0 && room.moves[k][2] !== color) k--;
-    if (k < 0) fail('무를 수가 없습니다.');
-    for (let i = room.moves.length - 1; i >= k; i--) {
-      const [x, y] = room.moves[i];
-      room.board[R.idx(x, y)] = R.EMPTY;
-    }
-    room.moves.length = k;
-    room.aiToken++;
-    room.aiThinking = false;
-    room.status = 'playing';
-    room.winner = 0;
-    room.winLine = null;
-    room.endReason = '';
-    room.turn = color;
-    room.undoCount = (room.undoCount || 0) + 1;
-    sys(room, `${c.name}님이 한 수 물렀습니다.`);
-    armTimer(room);
-  },
-
-  resign(c) {
-    const room = myRoom(c);
-    const color = colorOf(room, c.cid);
-    if (room.status !== 'playing' || !color) fail('기권할 대국이 없습니다.');
-    endGame(room, 3 - color, `${c.name}님 기권`);
-  },
-
-  rematch(c) {
-    const room = myRoom(c);
-    if (isAiRoom(room)) {
-      if (room.status !== 'ended' || room.host !== c.cid) fail('지금은 재대결을 할 수 없습니다.');
-      room.undoCount = 0;
-      return startGame(room, true);
-    }
-    if (room.status !== 'ended' || room.players.length < 2 || !room.players.includes(c.cid)) fail('지금은 재대결을 할 수 없습니다.');
-    room.rematch.add(c.cid);
-    if (room.rematch.size >= 2) startGame(room, true);
-    else sys(room, `${c.name}님이 재대결을 원합니다.`);
+    const mod = gameOf(room);
+    if (!mod.partyGame) fail('이 게임은 사람이 모이면 자동으로 시작합니다.');
+    if (room.host !== c.cid) fail('방장만 시작할 수 있습니다.');
+    if (room.status === 'playing') fail('이미 게임 중입니다.');
+    if (room.players.length < mod.minPlayers) fail(`${mod.minPlayers}명 이상 모여야 시작할 수 있습니다.`);
+    mod.start(room);
   },
 
   chat(c, d) {
     const room = myRoom(c);
     const text = clip(d.text, 200);
     if (!text) return;
-    room.chat.push({ name: c.name, text, t: Date.now() });
-    if (room.chat.length > 60) room.chat.splice(0, room.chat.length - 60);
+    const mod = gameOf(room);
+    // 게임이 채팅을 가로챌 수 있다 (캐치마인드 정답 입력 등)
+    const r = mod.onChat ? mod.onChat(room, c, text) : null;
+    if (r && r.consumed) return;
+    pushChat(room, Object.assign({ name: c.name, text, t: Date.now() }, r && r.to ? { to: r.to } : {}));
   },
 };
 
 // ---------- 화면에 보낼 상태 ----------
 
 function roomSummary(r) {
-  return {
+  const mod = gameOf(r);
+  return Object.assign({
     id: r.id,
+    game: r.game,
+    gameName: mod.name,
     title: r.title,
-    rules: r.rules,
-    timeLimit: r.timeLimit,
-    colorMode: r.colorMode,
     host: nameOf(r.host),
-    players: seats(r).map((p) => who(r, p)),
+    players: r.players.map(nameOf),
     spectators: r.spectators.size,
-    mode: r.mode,
-    aiLevel: isAiRoom(r) ? r.aiLevel : null,
-    joinable: !isAiRoom(r) && r.players.length < 2,
-    status: !isAiRoom(r) && r.players.length < 2 ? 'waiting' : r.status,
-  };
+    status: r.status,
+  }, mod.summary(r));
+}
+
+function catalog() {
+  return GAME_ORDER.map((id) => {
+    const m = GAMES[id];
+    return { id, name: m.name, desc: m.desc, minPlayers: m.minPlayers, maxPlayers: m.maxPlayers, party: !!m.partyGame, settings: m.settings };
+  });
 }
 
 function snapshot(c) {
-  const port = PORT;
   const snap = {
     version: VERSION,
     me: { name: c.name, ip: c.ip },
-    aiLevels: AI.publicLevels(),
-    shareUrls: lanAddresses().map((a) => `http://${a}:${port}`),
+    shareUrls: lanAddresses().map((a) => `http://${a}:${PORT}`),
+    games: catalog(),
+    aiLevels: GAMES.omok.catalog().aiLevels,
     rooms: [...rooms.values()].map(roomSummary),
     users: [...clients.values()].map((u) => ({
       name: u.name,
@@ -444,37 +271,15 @@ function snapshot(c) {
   };
   const r = rooms.get(c.roomId);
   if (r) {
-    snap.room = {
-      ...roomSummary(r),
-      status: r.status,
-      role: r.players.includes(c.cid) ? 'player' : 'spectator',
-      myColor: r.players.includes(c.cid) ? colorOf(r, c.cid) : 0,
-      players: seats(r).map((p) => {
-        if (p === AI_CID) {
-          const lv = AI.getLevel(r.aiLevel);
-          return { name: r.aiName, ip: lv.desc, color: colorOf(r, p), host: false, me: false, online: true, rematch: false, ai: true };
-        }
-        const pc = clients.get(p);
-        return {
-          name: nameOf(p), ip: ipOf(p), color: colorOf(r, p), host: p === r.host,
-          me: p === c.cid, online: !!(pc && pc.res), rematch: r.rematch.has(p),
-        };
-      }),
-      aiThinking: !!r.aiThinking,
-      undoCount: r.undoCount || 0,
-      canUndo: isAiRoom(r) && r.host === c.cid && (r.status === 'playing' || r.status === 'ended') &&
-        r.moves.some((m) => m[2] === colorOf(r, c.cid)),
+    const isPlayer = r.players.includes(c.cid);
+    snap.room = Object.assign(roomSummary(r), {
+      isHost: r.host === c.cid,
+      role: isPlayer ? 'player' : 'spectator',
       spectatorNames: [...r.spectators].map(nameOf),
-      board: r.board.join(''),
-      turn: r.turn,
-      last: r.moves.length ? r.moves[r.moves.length - 1] : null,
-      moveCount: r.moves.length,
-      winner: r.winner,
-      winLine: r.winLine,
-      endReason: r.endReason,
-      remainingMs: r.status === 'playing' && r.deadline ? Math.max(0, r.deadline - Date.now()) : null,
-      chat: r.chat,
-    };
+      members: r.players.map((p) => ({ name: nameOf(p), ip: ipOf(p), host: p === r.host, me: p === c.cid, online: isOnline(p) })),
+      chat: r.chat.filter((m) => !m.to || m.to.includes(c.cid)).map(({ to, ...m }) => m),
+      remainingMs: party.remainingMs(r),
+    }, gameOf(r).view(r, c.cid));
   }
   return snap;
 }
@@ -542,24 +347,40 @@ function handleApi(req, res, action) {
   req.setEncoding('utf8');
   req.on('data', (chunk) => {
     body += chunk;
-    if (body.length > 10000) req.destroy();
+    if (body.length > 40000) req.destroy();
   });
   req.on('end', () => {
     let d;
     try { d = JSON.parse(body || '{}'); } catch (e) { return sendJson(res, 400, { ok: false, error: '잘못된 요청입니다.' }); }
     const c = clients.get(String(d.cid || ''));
     if (!c) return sendJson(res, 409, { ok: false, error: '서버와 다시 연결하는 중입니다. 잠시 후 다시 해주세요.' });
-    const fn = Object.prototype.hasOwnProperty.call(actions, action) ? actions[action] : null;
-    if (!fn) return sendJson(res, 404, { ok: false, error: '알 수 없는 동작입니다.' });
+    const has = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
     try {
-      fn(c, d);
-      schedulePush();
-      sendJson(res, 200, { ok: true });
+      let result;
+      if (has(actions, action)) {
+        result = actions[action](c, d);
+      } else {
+        // 게임별 동작 (오목 착수, 라이어 투표 등)
+        const room = rooms.get(c.roomId);
+        const acts = room ? gameOf(room).actions : null;
+        if (!acts || !has(acts, action)) return sendJson(res, 404, { ok: false, error: '알 수 없는 동작입니다.' });
+        result = acts[action](room, c, d);
+      }
+      if (!(result && result.noPush)) schedulePush();
+      sendJson(res, 200, { ok: true, data: result && result.data });
     } catch (e) {
       if (e instanceof UserError) return sendJson(res, 200, { ok: false, error: e.message });
       console.error(e);
       sendJson(res, 500, { ok: false, error: '서버 오류가 났습니다.' });
     }
+  });
+}
+
+function serveFile(res, file, type) {
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+    res.end(data);
   });
 }
 
@@ -569,19 +390,17 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'GET' && STATIC_FILES[p]) {
     const [file, type] = STATIC_FILES[p];
-    return fs.readFile(path.join(PUBLIC_DIR, file), (err, data) => {
-      if (err) { res.writeHead(500); return res.end(); }
-      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
-      res.end(data);
-    });
+    return serveFile(res, path.join(PUBLIC_DIR, file), type);
   }
+  const gm = req.method === 'GET' && p.match(GAME_SCRIPT);
+  if (gm) return serveFile(res, path.join(PUBLIC_DIR, 'games', `${gm[1]}.js`), JS);
   if (req.method === 'GET' && p === '/events') return handleEvents(req, res, url);
   if (req.method === 'POST' && p.startsWith('/api/')) return handleApi(req, res, p.slice(5));
 
-  // 자동 업데이트(run.js)가 대국 중인지 확인할 때 쓴다. 서버 PC 자신만 접근 가능.
+  // 자동 업데이트(run.js)가 게임 중인지 확인할 때 쓴다. 서버 PC 자신만 접근 가능.
   if (req.method === 'GET' && p === '/internal/status') {
     if (cleanIp(req.socket.remoteAddress) !== '127.0.0.1') { res.writeHead(403); return res.end(); }
-    const playing = [...rooms.values()].filter((r) => r.status === 'playing').length;
+    const playing = [...rooms.values()].filter((r) => gameOf(r).isPlaying(r)).length;
     return sendJson(res, 200, { version: VERSION, playing, clients: clients.size });
   }
   if (p === '/favicon.ico') { res.writeHead(204); return res.end(); }
@@ -598,8 +417,8 @@ setInterval(() => {
 
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE') {
-    console.error(`[오목] ${PORT}번 포트를 이미 다른 프로그램이 쓰고 있습니다.`);
-    console.error('[오목] 오목 폴더의 .env.example을 복사해 .env로 이름을 바꾸고, PORT 값을 다른 번호로 바꾼 뒤 다시 실행하세요.');
+    console.error(`[게임방] ${PORT}번 포트를 이미 다른 프로그램이 쓰고 있습니다.`);
+    console.error('[게임방] 폴더의 .env.example을 복사해 .env로 이름을 바꾸고, PORT 값을 다른 번호로 바꾼 뒤 다시 실행하세요.');
     process.exit(2);
   }
   console.error(e);
@@ -607,8 +426,8 @@ server.on('error', (e) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[오목] 서버 시작 (버전 ${VERSION}, 포트 ${PORT})`);
-  console.log('[오목] 다른 사람에게 아래 주소를 공유하세요:');
+  console.log(`[게임방] 서버 시작 (버전 ${VERSION}, 포트 ${PORT})`);
+  console.log('[게임방] 다른 사람에게 아래 주소를 공유하세요:');
   for (const a of lanAddresses()) console.log(`        http://${a}:${PORT}`);
-  console.log(`[오목] 이 PC에서는 http://localhost:${PORT} 로도 접속할 수 있습니다.`);
+  console.log(`[게임방] 이 PC에서는 http://localhost:${PORT} 로도 접속할 수 있습니다.`);
 });

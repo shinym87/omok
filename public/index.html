@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>사내 오목</title>
+<title>사내 게임방</title>
 <style>
   :root {
     --bg: #f4f1ea; --panel: #ffffff; --ink: #2b2620; --sub: #7a7166; --line: #e4ddd0;
@@ -122,6 +122,77 @@
   .kv .k { color: var(--sub); }
   .kv .v { font-weight: 600; word-break: break-all; }
 
+  /* 게임 종류 탭 */
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs button { padding: 6px 12px; border-radius: 99px; font-size: 13px; }
+  .tabs button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .chip.gname { background: var(--ink); color: #fff; font-weight: 600; }
+  .seg.seg3 { grid-template-columns: repeat(3, 1fr); }
+  .seg .gdesc { display: block; font-weight: 400; font-size: 11px; color: var(--sub); }
+  .seg.games label { flex-direction: column; gap: 2px; text-align: center; }
+  .seg.games label input { display: none; }
+
+  /* 여럿이 하는 게임 */
+  .party-main { min-height: 520px; display: flex; flex-direction: column; gap: 14px; padding: 18px; }
+  .p-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .p-head .phase { font-size: 17px; font-weight: 700; }
+  .p-head .spacer { flex: 1; }
+  .countdown { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; min-width: 48px; text-align: right; }
+  .countdown.low { color: var(--bad); }
+  .bigcard { border-radius: 14px; padding: 18px; text-align: center; background: #faf6ef; border: 1px solid var(--line); }
+  .bigcard .lbl { color: var(--sub); font-size: 13px; }
+  .bigcard .big { font-size: 28px; font-weight: 800; margin-top: 4px; word-break: break-all; }
+  .bigcard.liar { background: #2b2620; color: #fff; border-color: #2b2620; }
+  .bigcard.liar .lbl { color: #cfc6b8; }
+  .bigcard.win-citizens { background: var(--ok-soft); border-color: #b9dcc6; }
+  .bigcard.win-liar, .bigcard.win-liarGuess { background: var(--bad-soft); border-color: #efc2be; }
+  .order-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .order-chips span { padding: 4px 10px; border-radius: 99px; background: #f1ede5; font-size: 13px; }
+  .order-chips span.cur { background: var(--accent); color: #fff; font-weight: 700; }
+  .order-chips span.done { color: var(--sub); }
+  .desc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .desc-list li { padding: 8px 12px; border-radius: 10px; background: #faf8f4; display: flex; gap: 10px; }
+  .desc-list li b { min-width: 70px; }
+  .desc-list li .lap { color: var(--sub); font-size: 12px; margin-left: auto; }
+  .vote-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+  .vote-grid button { padding: 14px 8px; font-weight: 700; }
+  .vote-grid button.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .act input[type=text] { flex: 1; min-width: 200px; }
+  .act .note { width: 100%; color: var(--sub); font-size: 13px; }
+  .rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .rank li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #faf8f4; }
+  .rank li.me { outline: 2px solid var(--accent-soft); }
+  .rank li .no { width: 26px; height: 26px; border-radius: 50%; background: #ece6da; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex: none; }
+  .rank li.r1 .no { background: #f2c94c; }
+  .rank li .nm { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rank li .sc { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rank li.left { opacity: .5; }
+  .help { color: var(--sub); line-height: 1.6; font-size: 13px; }
+  .help b { color: var(--ink); }
+  .chat-log .sys.correct { color: var(--ok); font-weight: 700; }
+  .chat-log .sys.warn { color: var(--warn); font-weight: 700; }
+
+  /* 캐치마인드 */
+  .cm-stage { position: relative; align-self: center; }
+  .cm-stage canvas { display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; touch-action: none; }
+  .cm-stage canvas.can-draw { cursor: crosshair; }
+  .cm-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(250, 248, 244, .92); border-radius: 10px; padding: 20px; text-align: center; }
+  .cm-overlay.hidden { display: none; }
+  .cm-overlay .big { font-size: 26px; font-weight: 800; }
+  .cm-choices { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .cm-choices button { padding: 16px 22px; font-size: 18px; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
+  .cm-choices button small { font-size: 12px; color: var(--sub); font-weight: 400; }
+  .cm-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .cm-tools .sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); padding: 0; }
+  .cm-tools .sw.on { box-shadow: 0 0 0 3px var(--accent); }
+  .cm-tools .wd { width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .cm-tools .wd.on, .cm-tools .er.on { border-color: var(--accent); background: var(--accent-soft); }
+  .cm-tools .wd i { display: block; border-radius: 50%; background: var(--ink); }
+  .cm-tools .sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
+  .cm-word { font-size: 20px; font-weight: 800; letter-spacing: 2px; }
+  .cm-word.ok { color: var(--ok); }
+
   #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); background: #2b2620; color: #fff; padding: 10px 18px; border-radius: 10px; z-index: 30; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
   #toast.show { opacity: 1; }
   footer { text-align: center; color: var(--sub); font-size: 12px; padding: 20px; }
@@ -134,7 +205,7 @@
 </head>
 <body>
 <header>
-  <h1><span class="logo"></span>사내 오목</h1>
+  <h1><span class="logo"></span>사내 게임방</h1>
   <span class="spacer"></span>
   <span class="me">나: <b id="myName">-</b> <span id="myIp"></span></span>
   <button class="ghost" id="btnRename">닉네임 변경</button>
@@ -150,6 +221,7 @@
         <h2>방 목록</h2>
         <button class="primary" id="btnCreate">+ 방 만들기</button>
       </div>
+      <div class="tabs" id="gameTabs"></div>
       <div class="room-list" id="roomList"></div>
     </div>
     <aside class="card">
@@ -189,6 +261,33 @@
       </div>
     </div>
   </section>
+
+  <!-- 여럿이 하는 게임 (라이어 게임, 캐치마인드) -->
+  <section id="party" class="game hidden">
+    <div class="card party-main" id="pMain"></div>
+    <div class="side">
+      <div class="card">
+        <div class="chips" id="pGameChip" style="margin-bottom:6px"></div>
+        <h2 id="pTitle"></h2>
+        <div class="chips" id="pSettings"></div>
+        <div class="muted" id="pMeta" style="margin-top:8px"></div>
+      </div>
+      <div class="card" id="pPlayers"></div>
+      <div class="btns">
+        <button id="pStart" class="primary hidden">게임 시작</button>
+        <button id="pJoinSeat" class="primary hidden">참가하기</button>
+        <button id="pLeave">나가기</button>
+      </div>
+      <div class="card chat">
+        <div class="chat-log" id="pChatLog"></div>
+        <div class="muted" id="pSpecList"></div>
+        <form class="chat-input" id="pChatForm">
+          <input type="text" id="pChatText" maxlength="200" placeholder="메시지 입력" autocomplete="off">
+          <button type="submit">보내기</button>
+        </form>
+      </div>
+    </div>
+  </section>
 </main>
 <footer id="footer"></footer>
 
@@ -212,6 +311,19 @@
   <form class="modal" id="createForm">
     <h3>방 만들기</h3>
     <div class="field">
+      <span class="field-label">게임</span>
+      <div class="seg seg3 games" id="cGames"></div>
+    </div>
+    <div class="field">
+      <label for="cTitle">방 제목</label>
+      <input type="text" id="cTitle" maxlength="30" autocomplete="off">
+    </div>
+    <div id="cPartyBox" class="hidden">
+      <div class="help" id="cPartyHelp" style="margin-bottom:12px"></div>
+      <div id="cPartyFields"></div>
+    </div>
+    <div id="cOmokBox">
+    <div class="field">
       <span class="field-label">대전 방식</span>
       <div class="seg">
         <label><input type="radio" name="cMode" value="pvp" checked> 사람 대전</label>
@@ -222,10 +334,6 @@
       <label for="cAiLevel">AI 난이도</label>
       <select id="cAiLevel"></select>
       <div class="muted" style="margin-top:6px">"N수 앞"은 AI와 내가 번갈아 두는 수를 하나씩 센 것입니다. AI 대전에서는 무르기를 쓸 수 있고, 다른 사람은 관전만 할 수 있습니다.</div>
-    </div>
-    <div class="field">
-      <label for="cTitle">방 제목</label>
-      <input type="text" id="cTitle" maxlength="30" autocomplete="off">
     </div>
     <div class="field">
       <div class="section-head" style="margin-bottom:4px">
@@ -254,6 +362,7 @@
         </select>
       </div>
     </div>
+    </div>
     <div class="modal-actions">
       <button type="button" class="ghost" data-close="createModal">취소</button>
       <button type="submit" class="primary">만들기</button>
@@ -266,7 +375,7 @@
   <div class="modal">
     <h3 id="jTitle"></h3>
     <div class="kv" id="jInfo"></div>
-    <div class="field-label">적용 규칙</div>
+    <div class="field-label" id="jRulesLabel">적용 규칙</div>
     <ul class="rule-view" id="jRules"></ul>
     <div class="modal-actions">
       <button type="button" class="ghost" data-close="joinModal">취소</button>
@@ -313,6 +422,11 @@ function h(tag, attrs, ...kids) {
   }
   return el;
 }
+// 자식 요소 바꾸기 (null·false는 건너뜀. replaceChildren은 null을 "null" 글자로 넣기 때문)
+function fill(el, ...kids) {
+  el.replaceChildren(...kids.flat().filter((k) => k != null && k !== false));
+  return el;
+}
 let toastTimer;
 function toast(msg) {
   const t = $('#toast');
@@ -336,6 +450,10 @@ function connect() {
   es = new EventSource('/events?cid=' + cid + '&name=' + encodeURIComponent(myName));
   es.onopen = () => setConn(true);
   es.onerror = () => setConn(false);
+  es.addEventListener('draw', (e) => {
+    const v = window.PartyViews.catchmind;
+    if (v && v.onDraw) v.onDraw(JSON.parse(e.data));
+  });
   es.onmessage = (e) => {
     state = JSON.parse(e.data);
     recvAt = performance.now();
@@ -380,23 +498,47 @@ function ruleChips(rules) {
   for (const d of on) box.append(h('span', { class: 'chip' }, d.label));
   return box;
 }
-function statusBadge(st) {
-  if (st === 'waiting') return h('span', { class: 'badge wait' }, '대기 중');
-  if (st === 'playing') return h('span', { class: 'badge play' }, '대국 중');
-  return h('span', { class: 'badge end' }, '대국 종료');
+function statusBadge(st, party) {
+  if (st === 'waiting') return h('span', { class: 'badge wait' }, party ? '모집 중' : '대기 중');
+  if (st === 'playing') return h('span', { class: 'badge play' }, party ? '게임 중' : '대국 중');
+  return h('span', { class: 'badge end' }, party ? '게임 끝' : '대국 종료');
+}
+const gameInfo = (id) => ((state && state.games) || []).find((g) => g.id === id) || { name: id, settings: [] };
+
+// 점수 순위 목록 (라이어 게임·캐치마인드 공통)
+function rankList(rows) {
+  return h('ol', { class: 'rank' }, rows.map((r) => h('li', { class: (r.me ? 'me ' : '') + (r.rank === 1 ? 'r1 ' : '') + (r.left ? 'left' : '') },
+    h('span', { class: 'no' }, r.rank), h('span', { class: 'nm' }, r.name, r.me ? ' (나)' : '', r.left ? ' (나감)' : ''),
+    h('span', { class: 'sc' }, `${r.score}점`))));
+}
+
+// 채팅 그리기 (오목·여럿이 하는 게임 공통)
+function renderChatLog(log, chat, forceBottom) {
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
+  log.replaceChildren(...chat.map((m) => m.sys
+    ? h('div', { class: 'sys' + (m.kind ? ' ' + m.kind : '') }, '· ' + m.text)
+    : h('div', {}, h('span', { class: 'nm' }, m.name), m.text)));
+  if (atBottom || forceBottom) log.scrollTop = log.scrollHeight;
 }
 
 // ---------- 화면 그리기 ----------
+let lobbyFilter = 'all';
+let lastPartyRoomId = null;
 function render() {
   if (!state) return;
   $('#myName').textContent = state.me.name;
   $('#myIp').textContent = state.me.ip ? `(${state.me.ip})` : '';
   $('#footer').textContent = `버전 ${state.version}`;
-  const inRoom = !!state.room;
-  $('#lobby').classList.toggle('hidden', inRoom);
-  $('#game').classList.toggle('hidden', !inRoom);
-  if (inRoom) renderGame(); else renderLobby();
-  document.title = inRoom && isMyTurn() ? '● 내 차례 - 사내 오목' : '사내 오목';
+  const r = state.room;
+  const isOmok = !!r && r.game === 'omok';
+  $('#lobby').classList.toggle('hidden', !!r);
+  $('#game').classList.toggle('hidden', !isOmok);
+  $('#party').classList.toggle('hidden', !r || isOmok);
+  if (!r) { lastPartyRoomId = null; renderLobby(); }
+  else if (isOmok) renderGame();
+  else renderParty();
+  const mine = isOmok ? isMyTurn() : !!(r && (r.isSpeaker || r.isDrawer || r.canGuess || r.canVote && r.myVote < 0));
+  document.title = mine ? '● 내 차례 - 사내 게임방' : '사내 게임방';
 }
 
 function renderLobby() {
@@ -409,18 +551,33 @@ function renderLobby() {
   }
   share.append(h('span', { class: 'muted' }, '같은 사내망 사람에게 공유하세요 (눌러서 복사)'));
 
+  // 게임 종류 탭
+  const tabs = $('#gameTabs');
+  const count = (id) => state.rooms.filter((r) => id === 'all' || r.game === id).length;
+  tabs.replaceChildren(...[{ id: 'all', name: '전체' }, ...state.games].map((g) =>
+    h('button', { class: lobbyFilter === g.id ? 'on' : '', onclick: () => { lobbyFilter = g.id; renderLobby(); } }, `${g.name} ${count(g.id)}`)));
+
   // 방 목록
   const list = $('#roomList');
   list.replaceChildren();
-  if (!state.rooms.length) list.append(h('div', { class: 'empty' }, '아직 방이 없습니다. "방 만들기"로 첫 방을 열어보세요.'));
-  for (const r of state.rooms) {
-    const who = r.players.length === 2 ? `${r.players[0]} vs ${r.players[1]}` : `${r.players[0] || ''} 님이 상대를 기다리는 중`;
-    list.append(h('div', { class: 'room-card', onclick: () => openJoin(r.id) },
-      h('div', { class: 'rc-top' }, statusBadge(r.status), h('span', { class: 'rc-title' }, r.title)),
-      r.mode === 'ai' ? h('div', { class: 'chips' }, h('span', { class: 'chip ai' }, `AI 대전 · ${levelName(r.aiLevel)}`)) : null,
-      ruleChips(r.rules),
-      h('div', { class: 'rc-meta' }, who),
-      h('div', { class: 'rc-meta' }, `${timeText(r.timeLimit)} · 돌 색 ${COLOR_MODE_TEXT[r.colorMode]}${r.spectators ? ` · 관전 ${r.spectators}명` : ''}`)));
+  const shown = state.rooms.filter((r) => lobbyFilter === 'all' || r.game === lobbyFilter);
+  if (!shown.length) list.append(h('div', { class: 'empty' }, '아직 방이 없습니다. "방 만들기"로 첫 방을 열어보세요.'));
+  for (const r of shown) {
+    if (r.game === 'omok') {
+      const who = r.players.length === 2 ? `${r.players[0]} vs ${r.players[1]}` : `${r.players[0] || ''} 님이 상대를 기다리는 중`;
+      list.append(h('div', { class: 'room-card', onclick: () => openJoin(r.id) },
+        h('div', { class: 'rc-top' }, statusBadge(r.status), h('span', { class: 'rc-title' }, r.title)),
+        h('div', { class: 'chips' }, h('span', { class: 'chip gname' }, '오목'), r.mode === 'ai' ? h('span', { class: 'chip ai' }, `AI 대전 · ${levelName(r.aiLevel)}`) : null),
+        ruleChips(r.rules),
+        h('div', { class: 'rc-meta' }, who),
+        h('div', { class: 'rc-meta' }, `${timeText(r.timeLimit)} · 돌 색 ${COLOR_MODE_TEXT[r.colorMode]}${r.spectators ? ` · 관전 ${r.spectators}명` : ''}`)));
+    } else {
+      list.append(h('div', { class: 'room-card', onclick: () => openJoin(r.id) },
+        h('div', { class: 'rc-top' }, statusBadge(r.status, true), h('span', { class: 'rc-title' }, r.title)),
+        h('div', { class: 'chips' }, h('span', { class: 'chip gname' }, r.gameName), ...(r.settingsList || []).slice(0, 3).map((x) => h('span', { class: 'chip' }, x.value))),
+        h('div', { class: 'rc-meta' }, `${r.players.length}/${r.maxPlayers}명 · ${r.players.join(', ')}`),
+        h('div', { class: 'rc-meta' }, r.status === 'playing' ? '게임 중 (참가하면 다음 판부터)' : `${r.minPlayers}명 이상이면 시작${r.spectators ? ` · 관전 ${r.spectators}명` : ''}`)));
+    }
   }
 
   // 접속자
@@ -463,6 +620,20 @@ function fillJoin() {
   if (!r) { closeModal('joinModal'); toast('이미 없어진 방입니다.'); return false; }
   $('#jTitle').textContent = r.title;
   const info = $('#jInfo');
+  const isParty = r.game !== 'omok';
+  $('#jRulesLabel').classList.toggle('hidden', isParty);
+  $('#jRules').classList.toggle('hidden', isParty);
+  if (isParty) {
+    info.replaceChildren(
+      h('span', { class: 'k' }, '게임'), h('span', { class: 'v' }, r.gameName),
+      h('span', { class: 'k' }, '방장'), h('span', { class: 'v' }, r.host),
+      h('span', { class: 'k' }, '상태'), h('span', { class: 'v' }, r.status === 'playing' ? '게임 중 (참가하면 다음 판부터)' : r.status === 'ended' ? '게임 끝 (다음 판 준비 중)' : '참가자 모집 중'),
+      h('span', { class: 'k' }, '인원'), h('span', { class: 'v' }, `${r.players.length}/${r.maxPlayers}명 (${r.minPlayers}명 이상 시작) · ${r.players.join(', ')}`),
+      ...(r.settingsList || []).flatMap((x) => [h('span', { class: 'k' }, x.label), h('span', { class: 'v' }, x.value)]));
+    $('#jJoin').disabled = !r.joinable;
+    $('#jJoin').textContent = !r.joinable ? '자리 없음' : r.status === 'playing' ? '참가 (다음 판부터)' : '참가';
+    return true;
+  }
   info.replaceChildren(
     h('span', { class: 'k' }, '방장'), h('span', { class: 'v' }, r.host),
     h('span', { class: 'k' }, '대전 방식'), h('span', { class: 'v' }, r.mode === 'ai' ? `AI 대전 · ${levelName(r.aiLevel)} (${levelOf(r.aiLevel).desc})` : '사람 대전'),
@@ -503,7 +674,45 @@ const ruleInputs = {};
 })();
 function resetRules() { for (const d of R.RULE_DEFS) ruleInputs[d.key].checked = d.default; }
 const createMode = () => document.querySelector('input[name=cMode]:checked').value;
+let createGame = 'omok';
+const partyInputs = {};
+function buildGameChoices() {
+  const box = $('#cGames');
+  if (box.children.length || !state) return;
+  for (const g of state.games) {
+    const input = h('input', { type: 'radio', name: 'cGame', value: g.id });
+    input.checked = g.id === createGame;
+    input.addEventListener('change', () => { createGame = g.id; syncCreateGame(); });
+    box.append(h('label', {}, input, h('span', {}, g.name), h('span', { class: 'gdesc' }, g.party ? `${g.minPlayers}~${g.maxPlayers}명` : '2명 · AI 대전')));
+  }
+}
+const PARTY_HELP = {
+  liar: '한 명(라이어)만 제시어를 모릅니다. 돌아가며 제시어를 한 마디씩 설명하고, 토론 후 투표로 라이어를 찾습니다. 라이어가 지목되면 제시어를 맞혀 역전할 기회가 있습니다.',
+  catchmind: '돌아가며 한 명이 제시어를 그림으로 그리고, 나머지는 채팅으로 정답을 맞힙니다. 빨리 맞힐수록 점수가 높고, 그린 사람도 맞힌 사람 수만큼 점수를 얻습니다.',
+};
+function syncCreateGame() {
+  const g = gameInfo(createGame);
+  const isOmok = createGame === 'omok';
+  $('#cOmokBox').classList.toggle('hidden', !isOmok);
+  $('#cPartyBox').classList.toggle('hidden', isOmok);
+  if (isOmok) return syncCreateMode();
+  $('#cPartyHelp').textContent = PARTY_HELP[createGame] || g.desc;
+  const box = $('#cPartyFields');
+  box.replaceChildren();
+  for (const k of Object.keys(partyInputs)) delete partyInputs[k];
+  const rows = [];
+  for (const st of g.settings) {
+    const sel = h('select', {}, st.options.map((o) => h('option', { value: String(o.value) }, o.label)));
+    sel.value = String(st.default);
+    partyInputs[st.key] = { sel, st };
+    rows.push(h('div', { class: 'field' }, h('label', {}, st.label), sel));
+  }
+  for (let i = 0; i < rows.length; i += 2) box.append(h('div', { class: 'row' }, rows[i], rows[i + 1] || h('div')));
+  const name = state ? state.me.name : myName;
+  if (!$('#cTitle').dataset.edited) $('#cTitle').value = `${name}님의 ${g.name}`;
+}
 function syncCreateMode() {
+  if (createGame !== 'omok') return;
   const ai = createMode() === 'ai';
   $('#cAiBox').classList.toggle('hidden', !ai);
   $('#cColorLabel').textContent = ai ? '내 돌 색' : '돌 색';
@@ -525,14 +734,28 @@ $('#btnCreate').addEventListener('click', () => {
     for (const l of state.aiLevels) sel.append(h('option', { value: l.id }, `${l.name} - ${l.desc}`));
     sel.value = '3';
   }
+  buildGameChoices();
+  // 대기실에서 게임 탭을 골라 둔 상태면 그 게임으로 시작
+  if (lobbyFilter !== 'all') createGame = lobbyFilter;
+  document.querySelectorAll('input[name=cGame]').forEach((i) => { i.checked = i.value === createGame; });
   delete $('#cTitle').dataset.edited;
   resetRules();
-  syncCreateMode();
+  syncCreateGame();
   openModal('createModal');
   setTimeout(() => $('#cTitle').select(), 0);
 });
 $('#createForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (createGame !== 'omok') {
+    const settings = {};
+    for (const [k, { sel, st }] of Object.entries(partyInputs)) {
+      const o = st.options.find((x) => String(x.value) === sel.value);
+      settings[k] = o ? o.value : st.default;
+    }
+    const j = await api('createRoom', { game: createGame, title: $('#cTitle').value, settings });
+    if (j.ok) closeModal('createModal');
+    return;
+  }
   const rules = {};
   for (const d of R.RULE_DEFS) rules[d.key] = ruleInputs[d.key].checked;
   const j = await api('createRoom', {
@@ -779,12 +1002,7 @@ function renderGame() {
   $('#btnJoinSeat').classList.toggle('hidden', !(r.role === 'spectator' && r.players.length < 2));
 
   // 채팅
-  const log = $('#chatLog');
-  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
-  log.replaceChildren(...r.chat.map((m) => m.sys
-    ? h('div', { class: 'sys' }, '· ' + m.text)
-    : h('div', {}, h('span', { class: 'nm' }, m.name), m.text)));
-  if (atBottom || entered) log.scrollTop = log.scrollHeight;
+  renderChatLog($('#chatLog'), r.chat, entered);
   $('#specList').textContent = r.spectatorNames.length ? `관전: ${r.spectatorNames.join(', ')}` : '';
 
   if (entered) { closeModal('joinModal'); closeModal('createModal'); requestAnimationFrame(sizeCanvas); }
@@ -792,7 +1010,72 @@ function renderGame() {
   updateTimers();
 }
 
+// ---------- 여럿이 하는 게임 방 ----------
+function renderParty() {
+  const r = state.room;
+  const entered = lastPartyRoomId !== r.id;
+  lastPartyRoomId = r.id;
+  $('#pGameChip').replaceChildren(h('span', { class: 'chip gname' }, r.gameName));
+  $('#pTitle').textContent = r.title;
+  $('#pSettings').replaceChildren(...(r.settingsList || []).map((x) => h('span', { class: 'chip', title: x.label }, `${x.label}: ${x.value}`)));
+  $('#pMeta').textContent = r.status === 'playing' ? '게임 중' : r.status === 'ended' ? '게임 끝 · 방장이 "한 판 더"를 누르면 다시 시작합니다'
+    : `참가자 ${r.members.length}/${r.maxPlayers}명 · ${r.minPlayers}명 이상이면 방장이 시작할 수 있습니다`;
+
+  // 참가자·점수
+  const box = $('#pPlayers');
+  const board = r.scoreboard || [];
+  if (board.length) {
+    const inBoard = new Set(board.map((x) => x.name));
+    const waiting = r.members.filter((m) => !inBoard.has(m.name));
+    fill(box, h('div', { class: 'section-head' }, h('h2', { style: 'font-size:15px;margin:0' }, '점수')), rankList(board),
+      waiting.length ? h('div', { class: 'muted', style: 'margin-top:8px' }, `다음 판 참가: ${waiting.map((m) => m.name).join(', ')}`) : null);
+  } else {
+    box.replaceChildren(h('div', { class: 'section-head' }, h('h2', { style: 'font-size:15px;margin:0' }, `참가자 ${r.members.length}/${r.maxPlayers}`)),
+      h('ul', { class: 'user-list' }, r.members.map((m) => h('li', {},
+        h('span', {}, h('span', { class: 'dot' + (m.online ? '' : ' off') }), m.name, m.me ? h('span', { class: 'tag' }, '나') : null, m.host ? h('span', { class: 'tag' }, '방장') : null),
+        h('span', { class: 'ip' }, m.ip)))));
+  }
+
+  // 버튼
+  const canStart = r.isHost && r.status !== 'playing';
+  $('#pStart').classList.toggle('hidden', !canStart);
+  $('#pStart').textContent = r.status === 'ended' ? '한 판 더' : '게임 시작';
+  $('#pStart').disabled = r.members.length < r.minPlayers;
+  $('#pJoinSeat').classList.toggle('hidden', !(r.role === 'spectator' && r.joinable));
+
+  // 채팅
+  renderChatLog($('#pChatLog'), r.chat, entered);
+  $('#pSpecList').textContent = r.spectatorNames.length ? `관전: ${r.spectatorNames.join(', ')}` : '';
+  const ph = $('#pChatText');
+  ph.placeholder = r.game === 'catchmind' && r.phase === 'draw' && !r.isDrawer && !r.iSolved && r.inGame ? '정답 입력 (채팅)' : '메시지 입력';
+
+  const view = window.PartyViews[r.game];
+  if (view) view.render($('#pMain'), r, entered);
+  if (entered) { closeModal('joinModal'); closeModal('createModal'); }
+  updateTimers();
+}
+$('#pStart').addEventListener('click', () => api('start'));
+$('#pJoinSeat').addEventListener('click', () => api('joinRoom', { roomId: state.room.id, as: 'player' }));
+$('#pLeave').addEventListener('click', () => {
+  const r = state.room;
+  if (r && r.status === 'playing' && r.inGame && !confirm('게임 중에 나가면 이번 판에서 빠집니다. 나가시겠습니까?')) return;
+  api('leaveRoom');
+});
+$('#pChatForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('#pChatText').value.trim();
+  if (!t) return;
+  $('#pChatText').value = '';
+  api('chat', { text: t });
+});
+
 function updateTimers() {
+  // 여럿이 하는 게임: 단계 남은 시간
+  const left = window.GameUI ? window.GameUI.secondsLeft() : null;
+  document.querySelectorAll('.countdown').forEach((el) => {
+    el.textContent = left == null ? '' : `${left}초`;
+    el.classList.toggle('low', left != null && left <= 5);
+  });
   const r = state && state.room;
   document.querySelectorAll('#gPlayers .timer').forEach((el) => {
     el.textContent = '';
@@ -824,8 +1107,24 @@ $('#chatForm').addEventListener('submit', (e) => {
   api('chat', { text: t });
 });
 
+// ---------- 게임별 화면에서 쓰는 도우미 ----------
+window.PartyViews = window.PartyViews || {};
+window.GameUI = {
+  h, api, toast, $, fill,
+  get state() { return state; },
+  // 남은 시간(초). 서버가 보낸 remainingMs에서 받은 뒤 흐른 시간을 뺀다
+  secondsLeft() {
+    const r = state && state.room;
+    if (!r || r.remainingMs == null) return null;
+    return Math.max(0, Math.ceil((r.remainingMs - (performance.now() - recvAt)) / 1000));
+  },
+  rankList,
+};
+
 // ---------- 시작 ----------
 if (myName) connect(); else askName(true);
 </script>
+<script src="/games/liar.js"></script>
+<script src="/games/catchmind.js"></script>
 </body>
 </html>
