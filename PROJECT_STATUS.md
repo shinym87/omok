@@ -32,8 +32,8 @@ AI 대전을 추가했다. 난이도 5단계(1/2/4/6/최대 8수 앞), AI 대전
 
 ### 혼자 하기
 
-1. 서버 PC(인터넷 되는 PC)에서 `node tools/fetch-quickdraw.js`를 실행해 그림 데이터를 만들고, 파일을 받아 훑어본 뒤 `data/catchmind-drawings.json`으로 올린다.
-2. `feat/solo-modes`를 `main`에 합친다.
+1. `main`에 합쳐 서버 PC에 반영했다 (2026-12-08). 라이어 혼자 하기는 바로 쓸 수 있다.
+2. 서버 PC(인터넷 되는 PC)에서 `node tools/fetch-quickdraw.js`를 실행해 그림 데이터를 만들고, 파일을 받아 훑어본 뒤 `data/catchmind-drawings.json`으로 올린다. 그 전까지 캐치마인드 혼자 하기는 안내 메시지만 나온다.
 3. 봇이 너무 쉽거나 어려우면 `games/liar.js`의 무작위 정도(`suspicion`)와 `data/liar-hints.json`의 설명·키워드를 조정한다.
 
 ### 사내 게임방 확장
