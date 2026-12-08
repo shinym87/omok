@@ -80,12 +80,31 @@ test('라이어 혼자 하기: 바로 시작, 봇이 설명·투표, 라운드 �
 });
 
 test('캐치마인드 혼자 하기: 그림 데이터가 없으면 안내', async () => {
-  const A = makeClient(srv.base, '데이터없음');
-  await wait(200);
-  const j = await A.api('createRoom', { game: 'catchmind', settings: { play: 'solo' } });
-  assert.strictEqual(j.ok, false);
-  assert.match(j.error, /그림 데이터/);
-  A.close();
+  const s0 = await startServer({ CATCHMIND_DRAWINGS: '/nonexistent/drawings.json' });
+  try {
+    const A = makeClient(s0.base, '데이터없음');
+    await wait(200);
+    const j = await A.api('createRoom', { game: 'catchmind', settings: { play: 'solo' } });
+    assert.strictEqual(j.ok, false);
+    assert.match(j.error, /그림 데이터/);
+    A.close();
+  } finally {
+    s0.proc.kill();
+  }
+});
+
+test('캐치마인드 혼자 하기: 저장소의 그림 데이터가 올바른 형식', () => {
+  const data = require('../data/catchmind-drawings.json');
+  const map = require('../data/quickdraw-map.json').items;
+  assert.ok(data.items.length >= 150);
+  for (const it of data.items) {
+    assert.ok(map.some((m) => m.ko === it.word && m.cat === it.cat), `대응표에 있는 제시어: ${it.word}`);
+    assert.ok(it.drawings.length >= 1);
+    for (const dr of it.drawings) for (const s of dr) {
+      assert.ok(s.length >= 2 && s.length % 2 === 0);
+      assert.ok(s.every((v) => Number.isInteger(v) && v >= 0 && v <= 255));
+    }
+  }
 });
 
 test('캐치마인드 혼자 하기: AI가 그림을 다시 그리고, 맞히면 점수, 넘기기, 게임 끝', async () => {
