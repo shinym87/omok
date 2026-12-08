@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>사내 게임방</title>
+<title>XI PC ROOM</title>
 <style>
   :root {
     --bg: #f4f1ea; --panel: #ffffff; --ink: #2b2620; --sub: #7a7166; --line: #e4ddd0;
@@ -205,7 +205,7 @@
 </head>
 <body>
 <header>
-  <h1><span class="logo"></span>사내 게임방</h1>
+  <h1><span class="logo"></span>XI PC ROOM</h1>
   <span class="spacer"></span>
   <span class="me">나: <b id="myName">-</b> <span id="myIp"></span></span>
   <button class="ghost" id="btnRename">닉네임 변경</button>
@@ -538,7 +538,7 @@ function render() {
   else if (isOmok) renderGame();
   else renderParty();
   const mine = isOmok ? isMyTurn() : !!(r && (r.isSpeaker || r.isDrawer || r.canGuess || r.canVote && r.myVote < 0));
-  document.title = mine ? '● 내 차례 - 사내 게임방' : '사내 게임방';
+  document.title = mine ? '● 내 차례 - XI PC ROOM' : 'XI PC ROOM';
 }
 
 function renderLobby() {

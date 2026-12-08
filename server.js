@@ -1,6 +1,6 @@
 'use strict';
 /*
- * 사내 게임방 서버 (공통 부분)
+ * XI PC ROOM (사내 게임방) 서버 - 공통 부분
  * - 외부 라이브러리 없이 Node.js 기본 기능만 사용한다.
  * - 화면 갱신은 SSE(/events), 사용자 동작은 POST(/api/<action>)로 받는다.
  * - 접속자, 방 목록, 입장·퇴장, 채팅, 방장 시작은 여기서 처리하고
@@ -417,8 +417,8 @@ setInterval(() => {
 
 server.on('error', (e) => {
   if (e.code === 'EADDRINUSE') {
-    console.error(`[게임방] ${PORT}번 포트를 이미 다른 프로그램이 쓰고 있습니다.`);
-    console.error('[게임방] 폴더의 .env.example을 복사해 .env로 이름을 바꾸고, PORT 값을 다른 번호로 바꾼 뒤 다시 실행하세요.');
+    console.error(`[XI PC ROOM] ${PORT}번 포트를 이미 다른 프로그램이 쓰고 있습니다.`);
+    console.error('[XI PC ROOM] 폴더의 .env.example을 복사해 .env로 이름을 바꾸고, PORT 값을 다른 번호로 바꾼 뒤 다시 실행하세요.');
     process.exit(2);
   }
   console.error(e);
@@ -426,8 +426,8 @@ server.on('error', (e) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[게임방] 서버 시작 (버전 ${VERSION}, 포트 ${PORT})`);
-  console.log('[게임방] 다른 사람에게 아래 주소를 공유하세요:');
+  console.log(`[XI PC ROOM] 서버 시작 (버전 ${VERSION}, 포트 ${PORT})`);
+  console.log('[XI PC ROOM] 다른 사람에게 아래 주소를 공유하세요:');
   for (const a of lanAddresses()) console.log(`        http://${a}:${PORT}`);
-  console.log(`[게임방] 이 PC에서는 http://localhost:${PORT} 로도 접속할 수 있습니다.`);
+  console.log(`[XI PC ROOM] 이 PC에서는 http://localhost:${PORT} 로도 접속할 수 있습니다.`);
 });
