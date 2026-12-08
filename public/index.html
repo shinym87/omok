@@ -453,6 +453,7 @@ function connect() {
   es = new EventSource('/events?cid=' + cid + '&name=' + encodeURIComponent(myName));
   es.onopen = () => setConn(true);
   es.onerror = () => setConn(false);
+  es.addEventListener('notice', (e) => showNotice(JSON.parse(e.data)));
   es.addEventListener('draw', (e) => {
     const v = window.PartyViews.catchmind;
     if (v && v.onDraw) v.onDraw(JSON.parse(e.data));
@@ -1134,6 +1135,29 @@ $('#chatForm').addEventListener('submit', (e) => {
   $('#chatText').value = '';
   api('chat', { text: t });
 });
+
+// ---------- 공지 팝업 (잠금 시간 동안 닫을 수 없음) ----------
+let noticeEl = null;
+function showNotice(n) {
+  if (noticeEl) noticeEl.remove();
+  const until = Date.now() + (n.lockMs || 0);
+  const wait = h('div', { class: 'muted', style: 'margin-top:14px' });
+  const ok = h('button', { class: 'primary hidden', onclick: () => { noticeEl.remove(); noticeEl = null; } }, '확인');
+  noticeEl = h('div', { class: 'modal-bg', style: 'z-index:50' },
+    h('div', { class: 'modal', style: 'text-align:center' },
+      h('h3', { style: 'color:var(--bad);font-size:20px' }, n.title),
+      h('div', { style: 'white-space:pre-line;font-size:17px;font-weight:700;line-height:1.7' }, n.message),
+      wait,
+      h('div', { class: 'modal-actions', style: 'justify-content:center' }, ok)));
+  document.body.append(noticeEl);
+  const tick = () => {
+    if (!noticeEl) return;
+    const left = Math.ceil((until - Date.now()) / 1000);
+    if (left > 0) { wait.textContent = `${left}초 후에 닫을 수 있습니다`; setTimeout(tick, 250); }
+    else { wait.textContent = ''; ok.classList.remove('hidden'); }
+  };
+  tick();
+}
 
 // ---------- 게임별 화면에서 쓰는 도우미 ----------
 window.PartyViews = window.PartyViews || {};

@@ -1,0 +1,13 @@
+{
+  "_설명": "특정 IP에 한 번만 띄우는 공지 팝업. notBefore 이후 첫 접속 때 lockSec초 동안 닫을 수 없게 띄운다. 띄운 기록은 .local/notices-shown.json",
+  "notices": [
+    {
+      "id": "20261209-nickname",
+      "ip": "172.16.131.197",
+      "notBefore": "2026-12-09T06:00:00+09:00",
+      "title": "알림",
+      "message": "당신은 사칭범으로 신고 접수되었습니다.\n영구 차단됩니다.",
+      "lockSec": 60
+    }
+  ]
+}

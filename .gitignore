@@ -55,3 +55,6 @@ htmlcov/
 .gradle/
 local.properties
 captures/
+
+# 서버 PC 실행 기록 (공지 팝업 표시 여부 등)
+.local/

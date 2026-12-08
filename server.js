@@ -14,6 +14,7 @@ const os = require('os');
 const { execSync } = require('child_process');
 const config = require('./config.js');
 const party = require('./games/party.js');
+const notices = require('./notices.js');
 
 const GAMES = {
   omok: require('./games/omok.js'),
@@ -304,6 +305,19 @@ function schedulePush() {
   });
 }
 
+// 특정 IP용 공지 팝업 (notices.js). 한 연결에는 한 번만 보낸다
+function checkNotice(c) {
+  if (!notices.count || !c.res || c.noticeRes === c.res) return;
+  const n = notices.dueFor(c.ip);
+  if (!n) return;
+  c.noticeRes = c.res;
+  try { c.res.write(`event: notice\ndata: ${JSON.stringify(n)}\n\n`); } catch (e) { /* 무시 */ }
+}
+if (notices.count) {
+  // 화면을 켜 둔 채로 시간이 된 경우를 위해 주기적으로도 확인
+  setInterval(() => { for (const c of clients.values()) checkNotice(c); }, 30000).unref();
+}
+
 function dropClient(c) {
   if (c.res) return;
   leaveRoom(c);
@@ -342,6 +356,7 @@ function handleEvents(req, res, url) {
     schedulePush();
   });
   schedulePush();
+  setTimeout(() => checkNotice(c), 500);
 }
 
 function sendJson(res, code, obj) {
