@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>XI PC ROOM</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
 <style>
   :root {
     --bg: #f4f1ea; --panel: #ffffff; --ink: #2b2620; --sub: #7a7166; --line: #e4ddd0;
@@ -25,7 +26,7 @@
 
   header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
   header h1 { font-size: 18px; margin: 0; display: flex; align-items: center; gap: 8px; }
-  header h1 .logo { width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #666, #111); box-shadow: 10px 0 0 -2px #fff, 10px 0 0 -1px #aaa; margin-right: 10px; }
+  header h1 .logo { width: 40px; height: 27px; display: block; }
   header .spacer { flex: 1; }
   header .me { color: var(--sub); }
   header .me b { color: var(--ink); }
@@ -205,7 +206,7 @@
 </head>
 <body>
 <header>
-  <h1><span class="logo"></span>XI PC ROOM</h1>
+  <h1><img class="logo" src="/logo.svg" alt="">XI PC ROOM</h1>
   <span class="spacer"></span>
   <span class="me">나: <b id="myName">-</b> <span id="myIp"></span></span>
   <button class="ghost" id="btnRename">닉네임 변경</button>

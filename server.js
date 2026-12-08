@@ -40,6 +40,7 @@ const STATIC_FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/rules.js': ['rules.js', JS],
+  '/logo.svg': ['logo.svg', 'image/svg+xml'],
 };
 // 게임별 화면 파일: /games/<이름>.js → public/games/<이름>.js
 const GAME_SCRIPT = /^\/games\/([a-z]+)\.js$/;

@@ -132,6 +132,7 @@ npm run server   # 자동 업데이트 없이 서버만 실행
 | `.env.example` | 서버 PC 개인 설정 예시 |
 | `public/index.html` | 화면 공통 부분 (대기실, 방 만들기, 입장 확인, 오목 대국, 여럿이 하는 게임 방 틀) |
 | `public/games/` | 게임별 화면 (`liar.js`, `catchmind.js`) |
+| `public/logo.svg` | 로고 (게임 패드: 기울인 방향키가 X, 세로 버튼이 I). 화면 왼쪽 위와 브라우저 탭 아이콘에 쓴다 |
 | `public/rules.js` | 오목 규칙 판정. 서버·화면·AI가 같이 쓴다 |
 | `ai.js` | AI (알파베타 탐색, 5칸 창 평가, 연속 4 공격 탐색, 난이도 설정) |
 | `ai-worker.js` | AI 계산용 작업 스레드. AI가 생각하는 동안에도 다른 방은 멈추지 않는다 |

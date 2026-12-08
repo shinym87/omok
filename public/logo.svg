@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -8 196 132" role="img" aria-label="XI PC ROOM 로고">
+  <!-- 게임 패드 외곽선: 기울인 방향키가 X, 세로 버튼이 I -->
+  <path d="M40 0 H130 C160 0 170 20 172 50 L178 95 C180 112 160 120 148 108 L128 88 H44 L24 108 C12 120 -8 112 -6 95 L0 50 C2 20 12 0 40 0 Z" fill="none" stroke="#b5562b" stroke-width="8" stroke-linejoin="round"/>
+  <g transform="translate(68 46) rotate(45)">
+    <rect x="-6" y="-21" width="12" height="42" rx="3" fill="#2b2620"/>
+    <rect x="-21" y="-6" width="42" height="12" rx="3" fill="#2b2620"/>
+  </g>
+  <rect x="102" y="26" width="13" height="40" rx="6.5" fill="#2b2620"/>
+  <circle cx="140" cy="46" r="7" fill="#b5562b"/>
+</svg>
