@@ -171,6 +171,8 @@
   .rank li.left { opacity: .5; }
   .help { color: var(--sub); line-height: 1.6; font-size: 13px; }
   .help b { color: var(--ink); }
+  .chat-log .nm.bot { color: #2d5aa6; }
+  .field.full { width: 100%; }
   .chat-log .sys.correct { color: var(--ok); font-weight: 700; }
   .chat-log .sys.warn { color: var(--warn); font-weight: 700; }
 
@@ -518,7 +520,7 @@ function renderChatLog(log, chat, forceBottom) {
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 30;
   log.replaceChildren(...chat.map((m) => m.sys
     ? h('div', { class: 'sys' + (m.kind ? ' ' + m.kind : '') }, '· ' + m.text)
-    : h('div', {}, h('span', { class: 'nm' }, m.name), m.text)));
+    : h('div', {}, h('span', { class: 'nm' + (m.bot ? ' bot' : '') }, m.name), m.text)));
   if (atBottom || forceBottom) log.scrollTop = log.scrollHeight;
 }
 
@@ -576,8 +578,9 @@ function renderLobby() {
       list.append(h('div', { class: 'room-card', onclick: () => openJoin(r.id) },
         h('div', { class: 'rc-top' }, statusBadge(r.status, true), h('span', { class: 'rc-title' }, r.title)),
         h('div', { class: 'chips' }, h('span', { class: 'chip gname' }, r.gameName), ...(r.settingsList || []).slice(0, 3).map((x) => h('span', { class: 'chip' }, x.value))),
-        h('div', { class: 'rc-meta' }, `${r.players.length}/${r.maxPlayers}명 · ${r.players.join(', ')}`),
-        h('div', { class: 'rc-meta' }, r.status === 'playing' ? '게임 중 (참가하면 다음 판부터)' : `${r.minPlayers}명 이상이면 시작${r.spectators ? ` · 관전 ${r.spectators}명` : ''}`)));
+        h('div', { class: 'rc-meta' }, r.solo ? r.players.join(', ') : `${r.players.length}/${r.maxPlayers}명 · ${r.players.join(', ')}`),
+        h('div', { class: 'rc-meta' }, r.solo ? `혼자 하기 · 관전 가능${r.spectators ? ` (관전 ${r.spectators}명)` : ''}`
+          : r.status === 'playing' ? '게임 중 (참가하면 다음 판부터)' : `${r.minPlayers}명 이상이면 시작${r.spectators ? ` · 관전 ${r.spectators}명` : ''}`)));
     }
   }
 
@@ -629,10 +632,10 @@ function fillJoin() {
       h('span', { class: 'k' }, '게임'), h('span', { class: 'v' }, r.gameName),
       h('span', { class: 'k' }, '방장'), h('span', { class: 'v' }, r.host),
       h('span', { class: 'k' }, '상태'), h('span', { class: 'v' }, r.status === 'playing' ? '게임 중 (참가하면 다음 판부터)' : r.status === 'ended' ? '게임 끝 (다음 판 준비 중)' : '참가자 모집 중'),
-      h('span', { class: 'k' }, '인원'), h('span', { class: 'v' }, `${r.players.length}/${r.maxPlayers}명 (${r.minPlayers}명 이상 시작) · ${r.players.join(', ')}`),
+      h('span', { class: 'k' }, '인원'), h('span', { class: 'v' }, r.solo ? `혼자 하기 · ${r.players.join(', ')}` : `${r.players.length}/${r.maxPlayers}명 (${r.minPlayers}명 이상 시작) · ${r.players.join(', ')}`),
       ...(r.settingsList || []).flatMap((x) => [h('span', { class: 'k' }, x.label), h('span', { class: 'v' }, x.value)]));
     $('#jJoin').disabled = !r.joinable;
-    $('#jJoin').textContent = !r.joinable ? '자리 없음' : r.status === 'playing' ? '참가 (다음 판부터)' : '참가';
+    $('#jJoin').textContent = r.solo ? '혼자 하기는 관전만 가능' : !r.joinable ? '자리 없음' : r.status === 'playing' ? '참가 (다음 판부터)' : '참가';
     return true;
   }
   info.replaceChildren(
@@ -691,6 +694,26 @@ const PARTY_HELP = {
   liar: '한 명(라이어)만 제시어를 모릅니다. 돌아가며 제시어를 한 마디씩 설명하고, 토론 후 투표로 라이어를 찾습니다. 라이어가 지목되면 제시어를 맞혀 역전할 기회가 있습니다.',
   catchmind: '돌아가며 한 명이 제시어를 그림으로 그리고, 나머지는 채팅으로 정답을 맞힙니다. 빨리 맞힐수록 점수가 높고, 그린 사람도 맞힌 사람 수만큼 점수를 얻습니다.',
 };
+const SOLO_HELP = {
+  liar: '혼자 하기: 나와 봇들이 함께 합니다. 봇은 미리 준비된 설명을 말하고, 설명이 제시어와 관련 있는지를 보고 투표합니다. 나도 라이어가 될 수 있어요. 다른 사람은 관전만 할 수 있습니다.',
+  catchmind: '혼자 하기: AI가 실제 사람들이 그린 그림(구글 Quick, Draw!)을 다시 그려 보여주고, 나는 채팅으로 맞힙니다. 빨리 맞힐수록 점수가 높고, 모르겠으면 넘길 수 있습니다.',
+};
+// showIf 조건에 맞는 설정만 보이게
+function syncPartyFields() {
+  const cur = {};
+  for (const [k, { sel, st }] of Object.entries(partyInputs)) {
+    const o = st.options.find((x) => String(x.value) === sel.value);
+    cur[k] = o ? o.value : st.default;
+  }
+  for (const { sel, st } of Object.values(partyInputs)) {
+    const show = !st.showIf || Object.entries(st.showIf).every(([k, v]) => cur[k] === v);
+    sel.closest('.field').classList.toggle('hidden', !show);
+  }
+  const solo = cur.play === 'solo';
+  $('#cPartyHelp').textContent = (solo ? SOLO_HELP[createGame] : PARTY_HELP[createGame]) || gameInfo(createGame).desc;
+  const name = state ? state.me.name : myName;
+  if (!$('#cTitle').dataset.edited) $('#cTitle').value = `${name}님의 ${gameInfo(createGame).name}${solo ? ' (혼자 하기)' : ''}`;
+}
 function syncCreateGame() {
   const g = gameInfo(createGame);
   const isOmok = createGame === 'omok';
@@ -703,14 +726,18 @@ function syncCreateGame() {
   for (const k of Object.keys(partyInputs)) delete partyInputs[k];
   const rows = [];
   for (const st of g.settings) {
-    const sel = h('select', {}, st.options.map((o) => h('option', { value: String(o.value) }, o.label)));
+    const sel = h('select', { onchange: syncPartyFields }, st.options.map((o) => h('option', { value: String(o.value) }, o.label)));
     sel.value = String(st.default);
     partyInputs[st.key] = { sel, st };
-    rows.push(h('div', { class: 'field' }, h('label', {}, st.label), sel));
+    rows.push(h('div', { class: 'field' + (st.key === 'play' ? ' full' : '') }, h('label', {}, st.label), sel));
   }
-  for (let i = 0; i < rows.length; i += 2) box.append(h('div', { class: 'row' }, rows[i], rows[i + 1] || h('div')));
-  const name = state ? state.me.name : myName;
-  if (!$('#cTitle').dataset.edited) $('#cTitle').value = `${name}님의 ${g.name}`;
+  // 대전 방식은 한 줄 전체, 나머지는 두 칸씩
+  const full = rows.filter((r) => r.classList.contains('full'));
+  const rest = rows.filter((r) => !r.classList.contains('full'));
+  box.append(...full);
+  const grid = h('div', { class: 'row' }, rest);
+  box.append(grid);
+  syncPartyFields();
 }
 function syncCreateMode() {
   if (createGame !== 'omok') return;
@@ -1019,7 +1046,7 @@ function renderParty() {
   $('#pGameChip').replaceChildren(h('span', { class: 'chip gname' }, r.gameName));
   $('#pTitle').textContent = r.title;
   $('#pSettings').replaceChildren(...(r.settingsList || []).map((x) => h('span', { class: 'chip', title: x.label }, `${x.label}: ${x.value}`)));
-  $('#pMeta').textContent = r.status === 'playing' ? '게임 중' : r.status === 'ended' ? '게임 끝 · 방장이 "한 판 더"를 누르면 다시 시작합니다'
+  $('#pMeta').textContent = r.solo ? (r.status === 'ended' ? '혼자 하기 · 게임 끝 · "한 판 더"로 다시 시작' : '혼자 하기 · 다른 사람은 관전만 할 수 있습니다') : r.status === 'playing' ? '게임 중' : r.status === 'ended' ? '게임 끝 · 방장이 "한 판 더"를 누르면 다시 시작합니다'
     : `참가자 ${r.members.length}/${r.maxPlayers}명 · ${r.minPlayers}명 이상이면 방장이 시작할 수 있습니다`;
 
   // 참가자·점수

@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node run.js",
     "server": "node server.js",
-    "test": "node --test test/rules.test.js test/ai.test.js test/server.test.js test/party.test.js",
+    "test": "node --test test/rules.test.js test/ai.test.js test/server.test.js test/party.test.js test/solo.test.js",
     "bench": "node test/ai-bench.js"
   }
 }

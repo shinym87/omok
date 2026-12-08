@@ -4,7 +4,10 @@
  * 진행: 출제자가 제시어 3개 중 하나 고르기 → 그리기(나머지는 채팅으로 맞히기, 시간이 지나면 힌트) → 정답 공개 → 다음 출제자
  * 그림은 획 단위로 보내고, 서버는 받은 획을 그대로 다른 사람에게 이벤트('draw')로 전달한다.
  * 늦게 들어오거나 순서가 어긋난 화면은 strokes 동작으로 지금까지의 그림 전체를 받아간다.
+ * 혼자 하기: AI가 Quick, Draw! 그림(data/catchmind-drawings.json)을 획 순서대로 다시 그리고, 사람이 맞힌다.
  */
+const fs = require('fs');
+const path = require('path');
 const P = require('./party.js');
 
 let ctx = null;
@@ -17,13 +20,40 @@ const MAX_POINTS_PER_ROUND = 80000;       // 한 라운드 그림 좌표 수 상
 const COLORS = 8, WIDTHS = 3;
 
 const CATEGORIES = Object.keys(require('../data/catchmind-words.json'));
+const SOLO_CATEGORIES = [...new Set(require('../data/quickdraw-map.json').items.map((m) => m.cat))];
+const AI_CID = '__ai__';
+const REPLAY_PART = 0.6;   // 제한 시간의 앞 60% 동안 그림을 다 그린다
+const REPLAY_TICK = 80;    // ms
 const opt = (value, label) => ({ value, label });
 const SETTINGS = [
-  { key: 'category', label: '카테고리', options: [opt('random', '전체 무작위'), ...CATEGORIES.map((c) => opt(c, c))], default: 'random' },
+  { key: 'play', label: '대전 방식', options: [opt('multi', '함께 하기'), opt('solo', '혼자 하기 (AI가 그림)')], default: 'multi' },
+  { key: 'category', label: '카테고리', options: [opt('random', '전체 무작위'), ...CATEGORIES.map((c) => opt(c, c))], default: 'random', showIf: { play: 'multi' } },
+  { key: 'soloCategory', label: '카테고리', options: [opt('random', '전체 무작위'), ...SOLO_CATEGORIES.map((c) => opt(c, c))], default: 'random', showIf: { play: 'solo' } },
   { key: 'drawSec', label: '그리기 제한 시간', options: [opt(60, '60초'), opt(80, '80초'), opt(100, '100초')], default: 80 },
-  { key: 'laps', label: '바퀴 수', options: [opt(1, '1바퀴'), opt(2, '2바퀴'), opt(3, '3바퀴')], default: 2 },
+  { key: 'laps', label: '바퀴 수', options: [opt(1, '1바퀴'), opt(2, '2바퀴'), opt(3, '3바퀴')], default: 2, showIf: { play: 'multi' } },
+  { key: 'soloRounds', label: '문제 수', options: [opt(10, '10문제'), opt(15, '15문제'), opt(20, '20문제')], default: 10, showIf: { play: 'solo' } },
   { key: 'hint', label: '힌트', options: [opt('on', '켜기 (글자 수 → 초성)'), opt('off', '끄기')], default: 'on' },
 ];
+
+const isSolo = (room) => room.settings.play === 'solo';
+
+// 혼자 하기 그림 데이터. 파일이 없으면 null (tools/fetch-quickdraw.js로 만든다)
+let drawingsCache;
+function drawingsData() {
+  if (drawingsCache !== undefined) return drawingsCache;
+  const file = process.env.CATCHMIND_DRAWINGS || path.join(__dirname, '..', 'data', 'catchmind-drawings.json');
+  try {
+    const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    drawingsCache = (d.items || []).filter((it) => it.word && Array.isArray(it.drawings) && it.drawings.length);
+    if (!drawingsCache.length) drawingsCache = null;
+  } catch (e) {
+    drawingsCache = null;
+  }
+  return drawingsCache;
+}
+
+// Quick, Draw! 좌표(0~255 정사각형)를 캔버스 좌표(가로·세로 0~1000, 화면 비율 4:3)로. 가운데에 정사각형으로 놓는다.
+const toCanvas = (stroke) => stroke.map((v, i) => Math.round(i % 2 === 0 ? 162.5 + (v * 675) / 255 : 50 + (v * 900) / 255));
 
 const nm = (room, cid) => (room.g && room.g.names[cid]) || ctx.nameOf(cid);
 
@@ -91,6 +121,7 @@ function guessers(room) {
 
 function endTurn(room, why) {
   const g = room.g;
+  if (isSolo(room)) return endSolo(room, why);
   P.clearLater(room);
   if (g.order.includes(g.drawer)) g.scores[g.drawer] += DRAWER_POINTS * g.solved.length;
   g.result = {
@@ -112,6 +143,80 @@ function advanceTurn(room) {
   }
   if (g.lap > room.settings.laps) return P.finish(room);
   startTurn(room);
+}
+
+// ---------- 혼자 하기 ----------
+
+function emit(room, op) {
+  const g = room.g;
+  if (op.t === 'line') g.strokes.push({ c: op.c, w: op.w, pts: op.pts.slice() });
+  else if (op.t === 'more') g.strokes[g.strokes.length - 1].pts.push(...op.pts);
+  g.seq++;
+  ctx.broadcast(room, 'draw', { roundId: g.roundId, seq: g.seq, op });
+}
+
+// 남은 그림을 조금씩 그린다. all이면 한 번에 끝까지
+function replayStep(room, all) {
+  const g = room.g;
+  const rp = g.replay;
+  if (!rp) return;
+  let budget = all ? Infinity : rp.perTick;
+  while (budget > 0 && rp.s < rp.strokes.length) {
+    const st = rp.strokes[rp.s];
+    const take = Math.min(st.length - rp.i, Math.max(2, Math.floor(budget) * 2));
+    const pts = st.slice(rp.i, rp.i + take);
+    emit(room, rp.i === 0 ? { t: 'line', c: 0, w: 1, pts } : { t: 'more', pts });
+    rp.i += take;
+    budget -= take / 2;
+    if (rp.i >= st.length) { rp.s++; rp.i = 0; }
+  }
+  if (!all && rp.s < rp.strokes.length) P.later(room, REPLAY_TICK, () => { if (g.phase === 'draw') replayStep(room, false); });
+}
+
+function nextSolo(room) {
+  const g = room.g;
+  g.q++;
+  if (g.q > room.settings.soloRounds) return P.finish(room, `게임 끝! ${g.score}점 (${g.correct}/${room.settings.soloRounds}개 맞힘)`);
+  const all = drawingsData() || [];
+  const cat = room.settings.soloCategory;
+  let pool = all.filter((it) => (cat === 'random' || it.cat === cat) && !g.used.has(it.word));
+  if (!pool.length) pool = all.filter((it) => cat === 'random' || it.cat === cat);
+  if (!pool.length) pool = all;
+  const item = P.pick(pool);
+  g.used.add(item.word);
+  g.word = item.word;
+  g.category = item.cat;
+  g.roundId++;
+  g.strokes = [];
+  g.seq = 0;
+  g.solved = [];
+  g.hint = 0;
+  g.result = null;
+  g.choices = null;
+  const strokes = P.pick(item.drawings).map(toCanvas).filter((s) => s.length >= 2);
+  const totalPts = strokes.reduce((a, s) => a + s.length / 2, 0);
+  const sec = room.settings.drawSec;
+  const ticks = Math.max(1, (sec * 1000 * REPLAY_PART) / REPLAY_TICK);
+  g.replay = { strokes, s: 0, i: 0, perTick: Math.max(1, totalPts / ticks) };
+  g.startedAt = Date.now();
+  P.clearLater(room);
+  P.setPhase(room, 'draw', sec, () => endSolo(room, '시간 종료'));
+  if (room.settings.hint === 'on') {
+    P.later(room, sec * 500, () => { if (g.phase === 'draw') g.hint = 1; });
+    P.later(room, sec * 750, () => { if (g.phase === 'draw') g.hint = 2; });
+  }
+  P.later(room, 400, () => replayStep(room, false));
+}
+
+function endSolo(room, why) {
+  const g = room.g;
+  P.clearLater(room);
+  replayStep(room, true); // 정답 공개 때는 그림을 끝까지 보여준다
+  g.replay = null;
+  g.result = { word: g.word, drawer: 'AI', solved: g.solved.map((p) => nm(room, p)), why, points: g.lastPoints || 0 };
+  g.lastPoints = 0;
+  ctx.sys(room, `정답은 "${g.word}"! (${why})`);
+  P.setPhase(room, 'reveal', 4, () => nextSolo(room));
 }
 
 // 그림 동작 검사
@@ -144,10 +249,19 @@ module.exports = {
   createRoom(room, c, d) {
     room.settings = P.normalizeSettings(SETTINGS, d.settings);
     room.g = null;
+    if (isSolo(room)) {
+      if (!drawingsData()) ctx.fail('혼자 하기용 그림 데이터가 아직 없습니다. (tools/fetch-quickdraw.js로 받아 data/catchmind-drawings.json에 넣어야 합니다)');
+      ctx.sys(room, `${c.name}님이 혼자 하기를 시작합니다. AI가 그리는 그림을 맞혀 보세요!`);
+      module.exports.start(room);
+      return;
+    }
     ctx.sys(room, `${c.name}님이 방을 만들었습니다. ${MIN}명 이상 모이면 방장이 "시작"을 누르세요.`);
   },
 
+  minPlayersFor(room) { return isSolo(room) ? 1 : MIN; },
+
   joinBlocked(room) {
+    if (isSolo(room)) return '혼자 하기 방은 관전만 할 수 있습니다.';
     if (room.players.length >= MAX) return `자리가 없습니다 (최대 ${MAX}명). 관전으로 들어갈 수 있습니다.`;
     return null;
   },
@@ -158,6 +272,7 @@ module.exports = {
 
   onLeave(room, c) {
     const g = room.g;
+    if (isSolo(room)) return; // 사람이 나가면 방이 없어진다
     if (room.status !== 'playing' || !P.inGame(room, c.cid)) return;
     const cid = c.cid;
     const i = g.order.indexOf(cid);
@@ -176,6 +291,12 @@ module.exports = {
   isPlaying(room) { return room.status === 'playing'; },
 
   start(room) {
+    if (isSolo(room)) {
+      P.newGame(room, { roundId: 0, q: 0, score: 0, correct: 0, used: new Set(), drawer: AI_CID, lastPoints: 0 });
+      room.g.names[AI_CID] = 'AI';
+      ctx.sys(room, `혼자 하기 시작! ${room.settings.soloRounds}문제`);
+      return nextSolo(room);
+    }
     P.newGame(room, { lap: 1, drawerIdx: 0, roundId: 0, turnNo: 0, used: new Set() });
     ctx.sys(room, `캐치마인드 시작! 참가자 ${room.g.order.length}명, ${room.settings.laps}바퀴`);
     startTurn(room);
@@ -194,6 +315,18 @@ module.exports = {
     if (g.solved.includes(cid)) return { to: [g.drawer, ...g.solved] }; // 맞힌 사람끼리만 보이게
     const hit = P.normalize(text) === answer;
     if (!P.inGame(room, cid)) return hit ? { to: [cid] } : null; // 관전자가 정답을 치면 본인에게만 보이게
+    if (hit && isSolo(room)) {
+      const elapsed = (Date.now() - g.startedAt) / 1000;
+      const pts = Math.max(2, Math.round(10 - (8 * elapsed) / room.settings.drawSec));
+      g.solved.push(cid);
+      g.scores[cid] += pts;
+      g.score += pts;
+      g.correct++;
+      g.lastPoints = pts;
+      ctx.sys(room, `${c.name}님 정답! (+${pts}점)`, { kind: 'correct' });
+      endSolo(room, '정답');
+      return { consumed: true };
+    }
     if (hit) {
       g.solved.push(cid);
       const pts = GUESS_POINTS[g.solved.length - 1] || 5;
@@ -207,10 +340,13 @@ module.exports = {
   },
 
   summary(room) {
+    const solo = isSolo(room);
     return {
-      joinable: room.players.length < MAX,
-      maxPlayers: MAX,
-      minPlayers: MIN,
+      joinable: !solo && room.players.length < MAX,
+      maxPlayers: solo ? 1 : MAX,
+      minPlayers: solo ? 1 : MIN,
+      solo,
+      players: solo ? [...room.players.map(ctx.nameOf), 'AI'] : room.players.map(ctx.nameOf),
       settingsList: P.describeSettings(SETTINGS, room.settings),
     };
   },
@@ -243,6 +379,11 @@ module.exports = {
       roundId: g.roundId,
       seq: g.seq,
       result: g.phase === 'reveal' || g.phase === 'final' ? g.result : null,
+      solo: isSolo(room),
+      q: g.q || 0,
+      total: room.settings.soloRounds,
+      soloScore: g.score || 0,
+      soloCorrect: g.correct || 0,
       order: g.order.map((p) => ({ name: nm(room, p), me: p === cid, drawer: p === g.drawer, solved: g.solved.includes(p) })),
       scoreboard: P.scoreboard(room, cid),
     });
@@ -299,7 +440,15 @@ module.exports = {
     next(room, c) {
       if (room.host !== c.cid) ctx.fail('방장만 넘길 수 있습니다.');
       if (room.status !== 'playing' || room.g.phase !== 'reveal') ctx.fail('지금은 넘길 수 없습니다.');
+      if (isSolo(room)) return nextSolo(room);
       advanceTurn(room);
+    },
+
+    // 혼자 하기: 모르겠으면 넘기기
+    skip(room, c) {
+      if (!isSolo(room) || room.host !== c.cid) ctx.fail('지금은 넘길 수 없습니다.');
+      if (room.status !== 'playing' || room.g.phase !== 'draw') ctx.fail('지금은 넘길 수 없습니다.');
+      endSolo(room, '넘김');
     },
 
     // 지금까지의 그림 전체 (늦게 들어왔거나 이벤트를 놓친 화면용)

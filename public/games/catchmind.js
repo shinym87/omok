@@ -196,6 +196,16 @@
           h('div', { class: 'cm-choices' }, r.choices.map((c, i) => h('button', { onclick: () => api('choose', { idx: i }) }, c.word, h('small', {}, c.cat)))),
           h('div', { class: 'muted' }, '시간 안에 안 고르면 무작위로 정해집니다')]
         : [h('div', { class: 'big' }, `${r.drawer}님이 제시어를 고르는 중…`)];
+    } else if (r.phase === 'reveal' && r.result && r.solo) {
+      const got = r.result.solved.length > 0;
+      kids = [h('div', { class: 'big' }, `정답: ${r.result.word}`),
+        h('div', { style: `font-weight:700;color:var(${got ? '--ok' : '--sub'})` }, got ? `맞혔어요! +${r.result.points}점` : r.result.why === '넘김' ? '넘겼어요' : '시간이 다 됐어요'),
+        r.isHost ? h('button', { class: 'primary', onclick: () => api('next') }, r.q >= r.total ? '결과 보기' : '다음 그림') : null];
+    } else if (r.phase === 'final' && r.solo) {
+      kids = [h('div', { class: 'big' }, '게임 끝!'),
+        h('div', { style: 'font-size:20px;font-weight:700' }, `${r.total}문제 중 ${r.soloCorrect}개 맞힘 · ${r.soloScore}점`),
+        h('div', { class: 'muted' }, '"한 판 더"를 누르면 다시 시작합니다'),
+        h('div', { class: 'muted', style: 'font-size:11px' }, '그림: Google Quick, Draw! Dataset (CC BY 4.0)')];
     } else if (r.phase === 'reveal' && r.result) {
       kids = [h('div', { class: 'muted' }, `${r.result.drawer}님의 그림`),
         h('div', { class: 'big' }, `정답: ${r.result.word || '-'}`),
@@ -227,8 +237,9 @@
       }
 
       // 위쪽: 진행 상황과 제시어/힌트
-      const phaseText = r.phase === 'lobby' ? '준비' : r.phase === 'final' ? '최종 순위'
-        : `${r.lap}/${r.laps}바퀴 · ${r.drawer}님 ${r.phase === 'choose' ? '제시어 고르는 중' : r.phase === 'draw' ? '그리는 중' : '차례 끝'}`;
+      const phaseText = r.phase === 'lobby' ? '준비' : r.phase === 'final' ? (r.solo ? '결과' : '최종 순위')
+        : r.solo ? `${r.q}/${r.total}번째 그림 · ${r.phase === 'draw' ? 'AI가 그리는 중' : '정답 공개'}`
+          : `${r.lap}/${r.laps}바퀴 · ${r.drawer}님 ${r.phase === 'choose' ? '제시어 고르는 중' : r.phase === 'draw' ? '그리는 중' : '차례 끝'}`;
       fill(els.head, h('span', { class: 'phase' }, phaseText), h('span', { class: 'spacer' }), h('span', { class: 'countdown' }));
 
       let wordEl = null;
@@ -238,11 +249,13 @@
         else if (!r.inGame) wordEl = h('span', { class: 'cm-word' }, r.hint || '관전 중');
         else wordEl = h('span', { class: 'cm-word' }, r.hint || '???');
       }
-      fill(els.info, 
+      fill(els.info,
         r.category ? h('span', { class: 'chip' }, r.category) : null,
         wordEl,
         h('span', { class: 'spacer' }),
-        r.phase === 'draw' ? h('span', { class: 'muted' }, `맞힌 사람 ${r.solvedNames.length}/${r.guesserCount}${r.solvedNames.length ? ` (${r.solvedNames.join(', ')})` : ''}`) : null,
+        r.solo ? h('span', { class: 'muted' }, `점수 ${r.soloScore} · 맞힌 그림 ${r.soloCorrect}`) : null,
+        r.solo && r.phase === 'draw' && r.isHost ? h('button', { onclick: () => api('skip') }, '넘기기') : null,
+        r.phase === 'draw' && !r.solo ? h('span', { class: 'muted' }, `맞힌 사람 ${r.solvedNames.length}/${r.guesserCount}${r.solvedNames.length ? ` (${r.solvedNames.join(', ')})` : ''}`) : null,
         r.phase === 'draw' && r.inGame && !r.isDrawer && !r.iSolved ? h('span', { class: 'muted' }, '오른쪽 채팅창에 정답을 입력하세요') : null);
 
       els.tools.style.visibility = canDraw() ? 'visible' : 'hidden';

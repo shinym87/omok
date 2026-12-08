@@ -1,0 +1,1015 @@
+{
+ "_source": "Quick, Draw! 카테고리(영어) → 한국어 제시어 대응표. 그림 데이터: Google, Quick, Draw! Dataset, CC BY 4.0",
+ "items": [
+  {
+   "en": "ant",
+   "ko": "개미",
+   "cat": "동물"
+  },
+  {
+   "en": "bear",
+   "ko": "곰",
+   "cat": "동물"
+  },
+  {
+   "en": "bee",
+   "ko": "벌",
+   "cat": "동물"
+  },
+  {
+   "en": "bird",
+   "ko": "새",
+   "cat": "동물"
+  },
+  {
+   "en": "butterfly",
+   "ko": "나비",
+   "cat": "동물"
+  },
+  {
+   "en": "camel",
+   "ko": "낙타",
+   "cat": "동물"
+  },
+  {
+   "en": "cat",
+   "ko": "고양이",
+   "cat": "동물"
+  },
+  {
+   "en": "cow",
+   "ko": "소",
+   "cat": "동물"
+  },
+  {
+   "en": "crab",
+   "ko": "게",
+   "cat": "동물"
+  },
+  {
+   "en": "crocodile",
+   "ko": "악어",
+   "cat": "동물"
+  },
+  {
+   "en": "dog",
+   "ko": "강아지",
+   "cat": "동물"
+  },
+  {
+   "en": "dolphin",
+   "ko": "돌고래",
+   "cat": "동물"
+  },
+  {
+   "en": "duck",
+   "ko": "오리",
+   "cat": "동물"
+  },
+  {
+   "en": "elephant",
+   "ko": "코끼리",
+   "cat": "동물"
+  },
+  {
+   "en": "fish",
+   "ko": "물고기",
+   "cat": "동물"
+  },
+  {
+   "en": "flamingo",
+   "ko": "홍학",
+   "cat": "동물"
+  },
+  {
+   "en": "frog",
+   "ko": "개구리",
+   "cat": "동물"
+  },
+  {
+   "en": "giraffe",
+   "ko": "기린",
+   "cat": "동물"
+  },
+  {
+   "en": "hedgehog",
+   "ko": "고슴도치",
+   "cat": "동물"
+  },
+  {
+   "en": "horse",
+   "ko": "말",
+   "cat": "동물"
+  },
+  {
+   "en": "kangaroo",
+   "ko": "캥거루",
+   "cat": "동물"
+  },
+  {
+   "en": "lion",
+   "ko": "사자",
+   "cat": "동물"
+  },
+  {
+   "en": "lobster",
+   "ko": "랍스터",
+   "cat": "동물"
+  },
+  {
+   "en": "monkey",
+   "ko": "원숭이",
+   "cat": "동물"
+  },
+  {
+   "en": "mosquito",
+   "ko": "모기",
+   "cat": "동물"
+  },
+  {
+   "en": "mouse",
+   "ko": "쥐",
+   "cat": "동물"
+  },
+  {
+   "en": "octopus",
+   "ko": "문어",
+   "cat": "동물"
+  },
+  {
+   "en": "owl",
+   "ko": "부엉이",
+   "cat": "동물"
+  },
+  {
+   "en": "panda",
+   "ko": "판다",
+   "cat": "동물"
+  },
+  {
+   "en": "parrot",
+   "ko": "앵무새",
+   "cat": "동물"
+  },
+  {
+   "en": "penguin",
+   "ko": "펭귄",
+   "cat": "동물"
+  },
+  {
+   "en": "pig",
+   "ko": "돼지",
+   "cat": "동물"
+  },
+  {
+   "en": "rabbit",
+   "ko": "토끼",
+   "cat": "동물"
+  },
+  {
+   "en": "raccoon",
+   "ko": "너구리",
+   "cat": "동물"
+  },
+  {
+   "en": "rhinoceros",
+   "ko": "코뿔소",
+   "cat": "동물"
+  },
+  {
+   "en": "sea turtle",
+   "ko": "바다거북",
+   "cat": "동물"
+  },
+  {
+   "en": "shark",
+   "ko": "상어",
+   "cat": "동물"
+  },
+  {
+   "en": "sheep",
+   "ko": "양",
+   "cat": "동물"
+  },
+  {
+   "en": "snail",
+   "ko": "달팽이",
+   "cat": "동물"
+  },
+  {
+   "en": "snake",
+   "ko": "뱀",
+   "cat": "동물"
+  },
+  {
+   "en": "spider",
+   "ko": "거미",
+   "cat": "동물"
+  },
+  {
+   "en": "squirrel",
+   "ko": "다람쥐",
+   "cat": "동물"
+  },
+  {
+   "en": "swan",
+   "ko": "백조",
+   "cat": "동물"
+  },
+  {
+   "en": "tiger",
+   "ko": "호랑이",
+   "cat": "동물"
+  },
+  {
+   "en": "whale",
+   "ko": "고래",
+   "cat": "동물"
+  },
+  {
+   "en": "zebra",
+   "ko": "얼룩말",
+   "cat": "동물"
+  },
+  {
+   "en": "bat",
+   "ko": "박쥐",
+   "cat": "동물"
+  },
+  {
+   "en": "dragon",
+   "ko": "용",
+   "cat": "동물"
+  },
+  {
+   "en": "apple",
+   "ko": "사과",
+   "cat": "음식"
+  },
+  {
+   "en": "banana",
+   "ko": "바나나",
+   "cat": "음식"
+  },
+  {
+   "en": "bread",
+   "ko": "빵",
+   "cat": "음식"
+  },
+  {
+   "en": "broccoli",
+   "ko": "브로콜리",
+   "cat": "음식"
+  },
+  {
+   "en": "carrot",
+   "ko": "당근",
+   "cat": "음식"
+  },
+  {
+   "en": "cookie",
+   "ko": "쿠키",
+   "cat": "음식"
+  },
+  {
+   "en": "donut",
+   "ko": "도넛",
+   "cat": "음식"
+  },
+  {
+   "en": "grapes",
+   "ko": "포도",
+   "cat": "음식"
+  },
+  {
+   "en": "hamburger",
+   "ko": "햄버거",
+   "cat": "음식"
+  },
+  {
+   "en": "hot dog",
+   "ko": "핫도그",
+   "cat": "음식"
+  },
+  {
+   "en": "ice cream",
+   "ko": "아이스크림",
+   "cat": "음식"
+  },
+  {
+   "en": "lollipop",
+   "ko": "막대사탕",
+   "cat": "음식"
+  },
+  {
+   "en": "mushroom",
+   "ko": "버섯",
+   "cat": "음식"
+  },
+  {
+   "en": "onion",
+   "ko": "양파",
+   "cat": "음식"
+  },
+  {
+   "en": "peanut",
+   "ko": "땅콩",
+   "cat": "음식"
+  },
+  {
+   "en": "pear",
+   "ko": "배",
+   "cat": "음식"
+  },
+  {
+   "en": "pineapple",
+   "ko": "파인애플",
+   "cat": "음식"
+  },
+  {
+   "en": "pizza",
+   "ko": "피자",
+   "cat": "음식"
+  },
+  {
+   "en": "popsicle",
+   "ko": "아이스바",
+   "cat": "음식"
+  },
+  {
+   "en": "potato",
+   "ko": "감자",
+   "cat": "음식"
+  },
+  {
+   "en": "sandwich",
+   "ko": "샌드위치",
+   "cat": "음식"
+  },
+  {
+   "en": "steak",
+   "ko": "스테이크",
+   "cat": "음식"
+  },
+  {
+   "en": "strawberry",
+   "ko": "딸기",
+   "cat": "음식"
+  },
+  {
+   "en": "watermelon",
+   "ko": "수박",
+   "cat": "음식"
+  },
+  {
+   "en": "cake",
+   "ko": "케이크",
+   "cat": "음식"
+  },
+  {
+   "en": "alarm clock",
+   "ko": "알람시계",
+   "cat": "사물"
+  },
+  {
+   "en": "axe",
+   "ko": "도끼",
+   "cat": "사물"
+  },
+  {
+   "en": "backpack",
+   "ko": "배낭",
+   "cat": "사물"
+  },
+  {
+   "en": "basket",
+   "ko": "바구니",
+   "cat": "사물"
+  },
+  {
+   "en": "bed",
+   "ko": "침대",
+   "cat": "사물"
+  },
+  {
+   "en": "bench",
+   "ko": "벤치",
+   "cat": "사물"
+  },
+  {
+   "en": "binoculars",
+   "ko": "쌍안경",
+   "cat": "사물"
+  },
+  {
+   "en": "book",
+   "ko": "책",
+   "cat": "사물"
+  },
+  {
+   "en": "broom",
+   "ko": "빗자루",
+   "cat": "사물"
+  },
+  {
+   "en": "bucket",
+   "ko": "양동이",
+   "cat": "사물"
+  },
+  {
+   "en": "calculator",
+   "ko": "계산기",
+   "cat": "사물"
+  },
+  {
+   "en": "calendar",
+   "ko": "달력",
+   "cat": "사물"
+  },
+  {
+   "en": "camera",
+   "ko": "카메라",
+   "cat": "사물"
+  },
+  {
+   "en": "candle",
+   "ko": "양초",
+   "cat": "사물"
+  },
+  {
+   "en": "chair",
+   "ko": "의자",
+   "cat": "사물"
+  },
+  {
+   "en": "clock",
+   "ko": "시계",
+   "cat": "사물"
+  },
+  {
+   "en": "coffee cup",
+   "ko": "커피잔",
+   "cat": "사물"
+  },
+  {
+   "en": "compass",
+   "ko": "나침반",
+   "cat": "사물"
+  },
+  {
+   "en": "computer",
+   "ko": "컴퓨터",
+   "cat": "사물"
+  },
+  {
+   "en": "couch",
+   "ko": "소파",
+   "cat": "사물"
+  },
+  {
+   "en": "crown",
+   "ko": "왕관",
+   "cat": "사물"
+  },
+  {
+   "en": "cup",
+   "ko": "컵",
+   "cat": "사물"
+  },
+  {
+   "en": "diamond",
+   "ko": "다이아몬드",
+   "cat": "사물"
+  },
+  {
+   "en": "door",
+   "ko": "문",
+   "cat": "사물"
+  },
+  {
+   "en": "drums",
+   "ko": "드럼",
+   "cat": "사물"
+  },
+  {
+   "en": "envelope",
+   "ko": "편지봉투",
+   "cat": "사물"
+  },
+  {
+   "en": "eraser",
+   "ko": "지우개",
+   "cat": "사물"
+  },
+  {
+   "en": "eyeglasses",
+   "ko": "안경",
+   "cat": "사물"
+  },
+  {
+   "en": "fan",
+   "ko": "선풍기",
+   "cat": "사물"
+  },
+  {
+   "en": "fork",
+   "ko": "포크",
+   "cat": "사물"
+  },
+  {
+   "en": "frying pan",
+   "ko": "프라이팬",
+   "cat": "사물"
+  },
+  {
+   "en": "guitar",
+   "ko": "기타",
+   "cat": "사물"
+  },
+  {
+   "en": "hammer",
+   "ko": "망치",
+   "cat": "사물"
+  },
+  {
+   "en": "hat",
+   "ko": "모자",
+   "cat": "사물"
+  },
+  {
+   "en": "headphones",
+   "ko": "헤드폰",
+   "cat": "사물"
+  },
+  {
+   "en": "key",
+   "ko": "열쇠",
+   "cat": "사물"
+  },
+  {
+   "en": "keyboard",
+   "ko": "키보드",
+   "cat": "사물"
+  },
+  {
+   "en": "knife",
+   "ko": "칼",
+   "cat": "사물"
+  },
+  {
+   "en": "ladder",
+   "ko": "사다리",
+   "cat": "사물"
+  },
+  {
+   "en": "laptop",
+   "ko": "노트북",
+   "cat": "사물"
+  },
+  {
+   "en": "light bulb",
+   "ko": "전구",
+   "cat": "사물"
+  },
+  {
+   "en": "mailbox",
+   "ko": "우체통",
+   "cat": "사물"
+  },
+  {
+   "en": "microphone",
+   "ko": "마이크",
+   "cat": "사물"
+  },
+  {
+   "en": "paintbrush",
+   "ko": "붓",
+   "cat": "사물"
+  },
+  {
+   "en": "pencil",
+   "ko": "연필",
+   "cat": "사물"
+  },
+  {
+   "en": "piano",
+   "ko": "피아노",
+   "cat": "사물"
+  },
+  {
+   "en": "pillow",
+   "ko": "베개",
+   "cat": "사물"
+  },
+  {
+   "en": "scissors",
+   "ko": "가위",
+   "cat": "사물"
+  },
+  {
+   "en": "shoe",
+   "ko": "신발",
+   "cat": "사물"
+  },
+  {
+   "en": "sock",
+   "ko": "양말",
+   "cat": "사물"
+  },
+  {
+   "en": "spoon",
+   "ko": "숟가락",
+   "cat": "사물"
+  },
+  {
+   "en": "suitcase",
+   "ko": "여행가방",
+   "cat": "사물"
+  },
+  {
+   "en": "t-shirt",
+   "ko": "티셔츠",
+   "cat": "사물"
+  },
+  {
+   "en": "table",
+   "ko": "탁자",
+   "cat": "사물"
+  },
+  {
+   "en": "teapot",
+   "ko": "주전자",
+   "cat": "사물"
+  },
+  {
+   "en": "telephone",
+   "ko": "전화기",
+   "cat": "사물"
+  },
+  {
+   "en": "television",
+   "ko": "텔레비전",
+   "cat": "사물"
+  },
+  {
+   "en": "toothbrush",
+   "ko": "칫솔",
+   "cat": "사물"
+  },
+  {
+   "en": "umbrella",
+   "ko": "우산",
+   "cat": "사물"
+  },
+  {
+   "en": "vase",
+   "ko": "꽃병",
+   "cat": "사물"
+  },
+  {
+   "en": "violin",
+   "ko": "바이올린",
+   "cat": "사물"
+  },
+  {
+   "en": "washing machine",
+   "ko": "세탁기",
+   "cat": "사물"
+  },
+  {
+   "en": "wristwatch",
+   "ko": "손목시계",
+   "cat": "사물"
+  },
+  {
+   "en": "cell phone",
+   "ko": "휴대폰",
+   "cat": "사물"
+  },
+  {
+   "en": "toilet",
+   "ko": "변기",
+   "cat": "사물"
+  },
+  {
+   "en": "trumpet",
+   "ko": "트럼펫",
+   "cat": "사물"
+  },
+  {
+   "en": "pants",
+   "ko": "바지",
+   "cat": "사물"
+  },
+  {
+   "en": "necklace",
+   "ko": "목걸이",
+   "cat": "사물"
+  },
+  {
+   "en": "snowman",
+   "ko": "눈사람",
+   "cat": "사물"
+  },
+  {
+   "en": "airplane",
+   "ko": "비행기",
+   "cat": "탈것"
+  },
+  {
+   "en": "ambulance",
+   "ko": "구급차",
+   "cat": "탈것"
+  },
+  {
+   "en": "bicycle",
+   "ko": "자전거",
+   "cat": "탈것"
+  },
+  {
+   "en": "bus",
+   "ko": "버스",
+   "cat": "탈것"
+  },
+  {
+   "en": "car",
+   "ko": "자동차",
+   "cat": "탈것"
+  },
+  {
+   "en": "firetruck",
+   "ko": "소방차",
+   "cat": "탈것"
+  },
+  {
+   "en": "helicopter",
+   "ko": "헬리콥터",
+   "cat": "탈것"
+  },
+  {
+   "en": "hot air balloon",
+   "ko": "열기구",
+   "cat": "탈것"
+  },
+  {
+   "en": "motorbike",
+   "ko": "오토바이",
+   "cat": "탈것"
+  },
+  {
+   "en": "police car",
+   "ko": "경찰차",
+   "cat": "탈것"
+  },
+  {
+   "en": "sailboat",
+   "ko": "돛단배",
+   "cat": "탈것"
+  },
+  {
+   "en": "school bus",
+   "ko": "스쿨버스",
+   "cat": "탈것"
+  },
+  {
+   "en": "submarine",
+   "ko": "잠수함",
+   "cat": "탈것"
+  },
+  {
+   "en": "tractor",
+   "ko": "트랙터",
+   "cat": "탈것"
+  },
+  {
+   "en": "train",
+   "ko": "기차",
+   "cat": "탈것"
+  },
+  {
+   "en": "truck",
+   "ko": "트럭",
+   "cat": "탈것"
+  },
+  {
+   "en": "canoe",
+   "ko": "카누",
+   "cat": "탈것"
+  },
+  {
+   "en": "cruise ship",
+   "ko": "유람선",
+   "cat": "탈것"
+  },
+  {
+   "en": "skateboard",
+   "ko": "스케이트보드",
+   "cat": "탈것"
+  },
+  {
+   "en": "flying saucer",
+   "ko": "비행접시",
+   "cat": "탈것"
+  },
+  {
+   "en": "cloud",
+   "ko": "구름",
+   "cat": "자연"
+  },
+  {
+   "en": "flower",
+   "ko": "꽃",
+   "cat": "자연"
+  },
+  {
+   "en": "lightning",
+   "ko": "번개",
+   "cat": "자연"
+  },
+  {
+   "en": "moon",
+   "ko": "달",
+   "cat": "자연"
+  },
+  {
+   "en": "mountain",
+   "ko": "산",
+   "cat": "자연"
+  },
+  {
+   "en": "rain",
+   "ko": "비",
+   "cat": "자연"
+  },
+  {
+   "en": "rainbow",
+   "ko": "무지개",
+   "cat": "자연"
+  },
+  {
+   "en": "snowflake",
+   "ko": "눈송이",
+   "cat": "자연"
+  },
+  {
+   "en": "star",
+   "ko": "별",
+   "cat": "자연"
+  },
+  {
+   "en": "sun",
+   "ko": "해",
+   "cat": "자연"
+  },
+  {
+   "en": "tree",
+   "ko": "나무",
+   "cat": "자연"
+  },
+  {
+   "en": "leaf",
+   "ko": "나뭇잎",
+   "cat": "자연"
+  },
+  {
+   "en": "cactus",
+   "ko": "선인장",
+   "cat": "자연"
+  },
+  {
+   "en": "palm tree",
+   "ko": "야자수",
+   "cat": "자연"
+  },
+  {
+   "en": "tornado",
+   "ko": "토네이도",
+   "cat": "자연"
+  },
+  {
+   "en": "ocean",
+   "ko": "바다",
+   "cat": "자연"
+  },
+  {
+   "en": "river",
+   "ko": "강",
+   "cat": "자연"
+  },
+  {
+   "en": "beach",
+   "ko": "해변",
+   "cat": "자연"
+  },
+  {
+   "en": "house",
+   "ko": "집",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "castle",
+   "ko": "성",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "church",
+   "ko": "교회",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "lighthouse",
+   "ko": "등대",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "hospital",
+   "ko": "병원",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "bridge",
+   "ko": "다리",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "skyscraper",
+   "ko": "고층빌딩",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "tent",
+   "ko": "텐트",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "windmill",
+   "ko": "풍차",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "The Eiffel Tower",
+   "ko": "에펠탑",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "roller coaster",
+   "ko": "롤러코스터",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "swing set",
+   "ko": "그네",
+   "cat": "장소·건물"
+  },
+  {
+   "en": "eye",
+   "ko": "눈",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "ear",
+   "ko": "귀",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "nose",
+   "ko": "코",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "mouth",
+   "ko": "입",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "hand",
+   "ko": "손",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "foot",
+   "ko": "발",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "tooth",
+   "ko": "이빨",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "smiley face",
+   "ko": "웃는 얼굴",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "moustache",
+   "ko": "콧수염",
+   "cat": "몸·얼굴"
+  },
+  {
+   "en": "beard",
+   "ko": "턱수염",
+   "cat": "몸·얼굴"
+  }
+ ]
+}

@@ -14,10 +14,10 @@ async function until(fn, ms = 8000) {
   return false;
 }
 
-async function startServer() {
+async function startServer(extraEnv) {
   const port = 39000 + Math.floor(Math.random() * 900);
   const proc = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-    env: { ...process.env, PORT: String(port) }, stdio: 'ignore',
+    env: { ...process.env, ...(extraEnv || {}), PORT: String(port) }, stdio: 'ignore',
   });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 60; i++) {
