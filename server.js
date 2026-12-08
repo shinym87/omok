@@ -104,7 +104,12 @@ function broadcast(room, event, data) {
   }
 }
 
-const ctx = { fail, sys, nameOf, ipOf, isOnline, rooms, clients, schedulePush, broadcast, clip };
+// 봇 등 사람이 아닌 참가자의 채팅
+function say(room, name, text) {
+  pushChat(room, { name, text, t: Date.now(), bot: true });
+}
+
+const ctx = { fail, sys, say, nameOf, ipOf, isOnline, rooms, clients, schedulePush, broadcast, clip };
 party.init(ctx);
 for (const g of Object.values(GAMES)) g.init(ctx);
 
@@ -214,7 +219,8 @@ const actions = {
     if (!mod.partyGame) fail('이 게임은 사람이 모이면 자동으로 시작합니다.');
     if (room.host !== c.cid) fail('방장만 시작할 수 있습니다.');
     if (room.status === 'playing') fail('이미 게임 중입니다.');
-    if (room.players.length < mod.minPlayers) fail(`${mod.minPlayers}명 이상 모여야 시작할 수 있습니다.`);
+    const min = mod.minPlayersFor ? mod.minPlayersFor(room) : mod.minPlayers;
+    if (room.players.length < min) fail(`${min}명 이상 모여야 시작할 수 있습니다.`);
     mod.start(room);
   },
 

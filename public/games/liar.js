@@ -85,7 +85,7 @@
       out.push(h('div', { style: 'font-weight:700' }, r.isSpeaker ? '내 차례입니다! 제시어를 한 마디로 설명하세요.' : `${r.speaker}님이 설명하는 중…`));
       out.push(descList(r));
     } else if (r.phase === 'discuss') {
-      out.push(h('div', { style: 'font-weight:700' }, '토론 시간 - 오른쪽 채팅으로 누가 라이어인지 이야기하세요.'));
+      out.push(h('div', { style: 'font-weight:700' }, r.solo ? '토론 시간 - 봇들도 채팅으로 의견을 말해요. 다 들었으면 "토론 끝내고 투표하기"를 누르세요.' : '토론 시간 - 오른쪽 채팅으로 누가 라이어인지 이야기하세요.'));
       out.push(descList(r));
     } else if (r.phase === 'vote' || r.phase === 'revote') {
       out.push(h('div', { style: 'font-weight:700' }, r.revote ? '동점입니다! 아래 사람 중에서 다시 투표하세요.' : '라이어라고 생각하는 사람을 고르세요.'));
@@ -141,7 +141,7 @@
       }
     } else if (r.phase === 'discuss' && r.isHost) {
       act.append(h('button', { class: 'primary', onclick: () => api('skipDiscuss') }, '토론 끝내고 투표하기'),
-        h('span', { class: 'muted' }, '방장만 보이는 버튼입니다'));
+        r.solo ? null : h('span', { class: 'muted' }, '방장만 보이는 버튼입니다'));
     } else if (r.phase === 'guess' && r.canGuess) {
       act.append(...input('제시어를 맞혀보세요', 30, (v) => api('guess', { text: v }), '정답 제출'));
     } else if (r.phase === 'reveal' && r.isHost) {
@@ -159,7 +159,12 @@
         r.phase === 'describe' && r.laps > 1 ? h('span', { class: 'chip' }, `${r.lap}/${r.laps}바퀴`) : null,
         h('span', { class: 'spacer' }),
         h('span', { class: 'countdown' }));
-      fill(els.body, ...renderBody(r).filter(Boolean));
+      // 채팅·남은 시간만 바뀐 경우에는 본문을 다시 그리지 않는다 (버튼 클릭이 사라지지 않게)
+      const bodyKey = JSON.stringify(Object.assign({}, r, { chat: null, remainingMs: null, spectatorNames: null, members: r.members.length }));
+      if (bodyKey !== els.bodyKey) {
+        els.bodyKey = bodyKey;
+        fill(els.body, ...renderBody(r));
+      }
       renderAct(r);
     },
   };

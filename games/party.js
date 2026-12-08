@@ -58,10 +58,15 @@ function normalizeSettings(schema, input) {
 }
 // 방 목록·입장 확인 창에 보여줄 "설정 이름: 값" 목록
 function describeSettings(schema, settings) {
-  return schema.map((s) => {
+  return schema.filter((s) => settingShown(s, settings)).map((s) => {
     const o = s.options.find((x) => x.value === settings[s.key]);
     return { label: s.label, value: o ? o.label : String(settings[s.key]) };
   });
+}
+
+// showIf: { key: value } 조건이 맞을 때만 쓰는 설정 (예: 혼자 하기일 때만 봇 수)
+function settingShown(s, settings) {
+  return !s.showIf || Object.entries(s.showIf).every(([k, v]) => settings[k] === v);
 }
 
 // ---------- 데이터 ----------
@@ -169,7 +174,7 @@ function removeFromOrder(room, cid, minPlayers) {
 
 module.exports = {
   init, shuffle, pick, normalize, choseong, maskWord, oneCharOff,
-  normalizeSettings, describeSettings, loadJson,
+  normalizeSettings, describeSettings, settingShown, loadJson,
   setPhase, clearPhase, later, clearLater, remainingMs,
   newGame, finish, scoreboard, inGame, removeFromOrder,
 };
